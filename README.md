@@ -12,7 +12,7 @@ In the app's directory:
 nsh add nsh-purchases
 ```
 
-Needs NSH 0.7.1 or later.
+Needs NSH 0.8.0 or later.
 
 The TSX imports are `nsh-purchases`, `nsh-purchases/rust` and `nsh-purchases/memory`.
 
