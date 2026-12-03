@@ -1,17 +1,4 @@
-// Dynamic workflow: build nsh-purchases (Rust crate + TypeScript package) in
-// /Users/hmziq/fo/nsh-purchases, laid out like SuperNSH/biometrics, per the
-// user's verbatim brief. Seven areas run their own chains in parallel
-// (implement, then audit/fix until zero issues, capped at 3 rounds), then the
-// whole-tree gates the brief names run once at the join. Every subagent is
-// pinned to GLM-5.3 (the user asked for GLM-5.3 Max for every area and audit
-// round); no vision interpreters exist in this run. No git machinery, no
-// commits, no pushes: the deliverable is the changed files in the checkout.
-// STEP 0 (clone references into .refs/, docs/decisions.md entries) already ran
-// before this script; .refs/ is a read-only input baked into the asks.
-
 const MODELS = {
-  // GLM-5.3 main tier, HIGH thinking — the user's explicit pin for every area
-  // and every audit round. No vision phase exists, so GLM-5.3-Flash is unused.
   pro: model("account:zai-individual-coding-plan/GLM-5.3$high"),
 };
 const KIT = "/Users/hmziq/ZCodeProject/ai/harness/zcode/agents";
@@ -28,7 +15,7 @@ async function specialist(name: string, fallback: string): Promise<{ persona: st
     try {
       const raw = await files.read(p);
       return { persona: adapter + raw.replace(/^---\n[\s\S]*?\n---\n/, "").trim(), source: p };
-    } catch { /* try next source */ }
+    } catch { }
   }
   return { persona: fallback, source: "fallback" };
 }
@@ -94,40 +81,27 @@ const COMMON = [
 ].join("\n");
 
 interface AuditFinding {
-  /** Workspace-relative path the problem is in. */
   file: string;
-  /** One sentence: what is wrong. */
   problem: string;
-  /** One sentence: what the fix should be. */
   fix: string;
-  /** How much it matters. Reserve "high" for a broken rule of the brief or a wrong API. */
   severity: "low" | "medium" | "high";
 }
 
 interface Audit {
-  /** Actionable findings only. An empty array means the area is clean. */
   findings: AuditFinding[];
-  /** One sentence copied VERBATIM from your specialist instructions that most shaped this audit. */
   contractLine: string;
 }
 
 interface ImplementResult {
-  /** True when everything in the ask was written. False means blocked or refused. */
   done: boolean;
-  /** Two or three sentences: what landed. */
   summary: string;
-  /** Anything that would need a decision or another area's file; empty when none. */
   blockers?: string[];
-  /** One sentence copied VERBATIM from your specialist instructions that most shaped this work. */
   contractLine?: string;
 }
 
 interface FixResult {
-  /** True when every finding was addressed or explained in blockers. */
   done: boolean;
-  /** Two or three sentences: what changed. */
   summary: string;
-  /** Findings that cannot be fixed inside this area's own files, with the reason. */
   blockers?: string[];
 }
 
@@ -146,7 +120,6 @@ interface AreaOutcome {
 }
 
 interface ReaderProblems {
-  /** What is unclear, unsupported by the run's facts, or missing — empty when the report reads clean. */
   problems: string[];
 }
 
@@ -172,7 +145,6 @@ function areaFileFor(name: string): string {
 }
 
 interface RevisedReport {
-  /** The full revised markdown, all reader problems addressed. */
   markdown: string;
 }
 
@@ -182,11 +154,6 @@ artifact.board("areas", {
   status: "phase",
   columns: ["implementing", "auditing", "testing", "fixing", "done", "failed"],
 });
-
-// ---------------------------------------------------------------------------
-// The areas. Every ask below carries the complete predetermined plan: files,
-// conventions, exact API signatures, and the rules. Nothing is decided mid-run.
-// ---------------------------------------------------------------------------
 
 const AREAS: {
   key: string;
@@ -585,11 +552,6 @@ const AREAS: {
   },
 ];
 
-// ---------------------------------------------------------------------------
-// Per-area state machines: implement, then audit -> fix until zero findings,
-// capped at AUDIT_CAP rounds. One area's failure costs one area.
-// ---------------------------------------------------------------------------
-
 function boardUpdate(name: string, phase: string, summary: string): void {
   report({ name, phase, summary }, "areas");
 }
@@ -668,11 +630,6 @@ const outcomes: AreaOutcome[] = await Promise.all(
   }),
 );
 
-// ---------------------------------------------------------------------------
-// The whole-tree gates the brief names, once at the join. A persistent fixer
-// repairs failures; bounded rounds, reported honestly.
-// ---------------------------------------------------------------------------
-
 phase("Run the integrated gates once");
 boardUpdate("whole tree", "testing", "fmt, clippy, cargo test, nsh check, nsh test");
 
@@ -686,8 +643,6 @@ const GATES: { name: string; cmd: string; args: string[]; timeoutMs: number }[] 
 
 let gateResults: GateOutcome[] = GATES.map((gate) => ({ name: gate.name, ok: false, output: "not run" }));
 const fixerPersona = await specialist("z-nsh-engineer", "You are a careful NSH Rust-and-TSX engineer.");
-// One persistent fixer across all rounds: reuse keeps what it learned, and a
-// fixed name created twice would fail the run.
 const gateFixer = agent("Gate fixer", { system: fixerPersona.persona + "\n\n" + HONESTY, model: MODELS.pro });
 
 for (let round = 1; round <= GATE_FIX_CAP; round += 1) {
@@ -711,10 +666,6 @@ for (let round = 1; round <= GATE_FIX_CAP; round += 1) {
 
 const gatesOk = gateResults.every((g) => g.ok);
 boardUpdate("whole tree", gatesOk ? "done" : "failed", gatesOk ? "all gates green" : `${gateResults.filter((g) => !g.ok).length} gate(s) still failing`);
-
-// ---------------------------------------------------------------------------
-// The report: composed from the run's own values, independently read, published.
-// ---------------------------------------------------------------------------
 
 phase("Independently read the report and publish it");
 
