@@ -22,7 +22,6 @@ const CODES: PurchaseErrorCode[] = [
   "ERR_PURCHASES_BACKEND",
 ];
 
-/** The crate's wording, from crates/nsh-purchases/src/error.rs, message by message. */
 const RUST_MESSAGES: Record<PurchaseErrorCode, string> = {
   ERR_PURCHASES_NOT_AVAILABLE:
     "In-app purchases are not available on this target, or no host has registered.",
@@ -55,7 +54,6 @@ test("a host rejection is parsed from the code its message starts with", () => {
     message: "ERR_PURCHASES_CANCELLED: the sheet was dismissed",
   });
   expect(parsed.code).toBe("ERR_PURCHASES_CANCELLED");
-  // The host's raw text is dropped: the parsed error carries the crate's wording.
   expect(parsed.message).toBe(RUST_MESSAGES["ERR_PURCHASES_CANCELLED"]);
 });
 
@@ -81,7 +79,6 @@ test("the messages match the Rust crate's wording", () => {
 });
 
 test("every code in the union has its message and back", () => {
-  // One message per code, no code worded twice: the union and the record stay aligned.
   const messages = CODES.map((code) => RUST_MESSAGES[code]);
   expect(new Set(messages).size).toBe(CODES.length);
   expect(CODES.length).toBe(13);

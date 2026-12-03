@@ -8,12 +8,10 @@ import {
   rustBackend,
 } from "../src";
 
-/** Lets the answer of a finished backend call reach the gate, which frees itself a microtask later. */
 async function delivered(): Promise<void> {
   for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
 }
 
-/** A sandbox purchase of `productId`, as the store would report it. */
 function storePurchase(productId: string, state: Purchase["state"] = "purchased"): Purchase {
   return {
     id: `tx-${productId}`,
@@ -63,7 +61,6 @@ test("cancel resolves the running purchase as cancelled, and the late answer is 
   await expect(first).rejects.toMatchObject({ code: "ERR_PURCHASES_CANCELLED" });
   expect(backend.cancels()).toBe(1);
 
-  // The store still answers after the cancel; that answer must be dropped whole.
   expect(backend.finishPurchase("purchased")).toBe(true);
   const next = purchases.purchase("coins_100", {});
   expect(backend.finishPurchase("purchased")).toBe(true);
@@ -82,7 +79,6 @@ test("a timeoutMs resolves with the timeout code and the gate recovers", async (
 });
 
 test("a late store answer after a timeout does not disturb the newer call", async () => {
-  // One resolver per purchase, in call order, so a timed-out purchase can answer late.
   const answers: Array<(purchase: Purchase) => void> = [];
   const backend: PurchasesBackend = {
     isAvailable: async () => true,
@@ -304,12 +300,9 @@ test("entitlements exclude consumed consumables and respect expiry", async () =>
 
   const entitlements = await purchases.entitlements();
   const ids = entitlements.map((entitlement) => entitlement.productId);
-  // The backend emits rights in delivery order, so the consumed coins_100 is exactly absent.
   expect(ids).toEqual(["pro_unlock", "pro_monthly"]);
 
   const unlockRight = entitlements.find((right) => right.productId === "pro_unlock");
-  // An unlock never lapses: no expiry on its right. The fixture stamps the sandbox times the
-  // Rust fake uses; the expired-is-inactive half of expiry is the crate's scripted test.
   expect(unlockRight).toEqual({ productId: "pro_unlock", active: true });
 
   const monthlyRight = entitlements.find((right) => right.productId === "pro_monthly");

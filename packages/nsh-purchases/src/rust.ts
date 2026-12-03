@@ -4,15 +4,10 @@ import { asPurchasesError } from "./errors";
 import type { PurchaseOptions } from "./options";
 import type { Entitlement, Product, Purchase } from "./store";
 
-/**
- * The Rust crate's store (`nsh-purchases/native`). The app or package must list the crate under
- * `"rust"` in `nsh.json`; importing this module without it fails the bundle.
- */
 export function rustBackend(): PurchasesBackend {
   return new RustBackend();
 }
 
-/** Only the options the crate reads; unset fields keep the crate's defaults. */
 function nativeOptions(options: PurchaseOptions): NativePurchaseOptions {
   const result: NativePurchaseOptions = {};
   if (options.quantity !== undefined) result.quantity = options.quantity;
@@ -65,7 +60,6 @@ class RustBackend implements PurchasesBackend {
   }
 
   cancel(): void {
-    // Fire-and-forget: the facade resolves the running purchase itself, and the store's answer still frees the crate's gate.
     void this.native.cancel().catch(() => undefined);
   }
 

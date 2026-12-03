@@ -1,5 +1,3 @@
-//! The Apple bridge against a scripted StoreKit host: every raw code maps to its documented kind.
-
 use std::{
     collections::VecDeque,
     future::Future,
@@ -19,12 +17,8 @@ fn run<F: Future>(future: F) -> F::Output {
         .block_on(future)
 }
 
-/// The tests take turns: the process has the one host, answering from one scripted fixture.
 static TURNS: Mutex<()> = Mutex::new(());
 
-/// The raw SKError codes with the stable kinds this crate documents for them, from StoreKit's
-/// SKError.h numbering: unknown (0), clientInvalid (1), paymentCancelled (2), paymentInvalid (3),
-/// paymentNotAllowed (4), and the three cloud-service cases (5-7).
 const STOREKIT_MAP: [(i64, &str); 8] = [
     (0, "ERR_PURCHASES_BACKEND"),
     (1, "ERR_PURCHASES_INVALID_ARGUMENT"),
@@ -36,7 +30,6 @@ const STOREKIT_MAP: [(i64, &str); 8] = [
     (7, "ERR_PURCHASES_NOT_ALLOWED"),
 ];
 
-/// The scripted answers the shared host hands out. A queue with nothing queued answers the default.
 #[derive(Default)]
 struct Fixture {
     products_errors: Arc<Mutex<VecDeque<i64>>>,
@@ -51,33 +44,27 @@ fn lock<T>(slot: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Fixture {
-    /// Makes the next products call answer with the raw store code.
     fn push_products_error(&self, raw: i64) {
         lock(&self.products_errors).push_back(raw);
     }
 
-    /// Makes the next products call answer with these raw products.
     fn push_products(&self, raws: Vec<StoreKitProduct>) {
         lock(&self.products_answers).push_back(raws);
     }
 
-    /// Makes the next purchase answer with `answer`.
     fn push_purchase_answer(&self, answer: Result<StoreKitPurchase, StoreKitCode>) {
         lock(&self.purchase_answers).push_back(answer);
     }
 
-    /// Makes the next storefront answer be `code`.
     fn push_storefront(&self, code: String) {
         lock(&self.storefront_answers).push_back(code);
     }
 
-    /// The transaction ids finish was asked to finish, in order.
     fn finished(&self) -> Vec<String> {
         lock(&self.finished).clone()
     }
 }
 
-/// A pending Ask-to-Buy transaction, as the host reports it: state 0 and no receipt yet.
 fn pending_raw(product_id: &str) -> StoreKitPurchase {
     StoreKitPurchase {
         transaction_id: format!("tx-{product_id}"),
@@ -88,7 +75,6 @@ fn pending_raw(product_id: &str) -> StoreKitPurchase {
     }
 }
 
-/// A completed transaction, as the host reports it: state 1 with its receipt.
 fn completed_raw(product_id: &str) -> StoreKitPurchase {
     StoreKitPurchase {
         transaction_id: format!("tx-{product_id}"),
@@ -99,7 +85,6 @@ fn completed_raw(product_id: &str) -> StoreKitPurchase {
     }
 }
 
-/// A raw product as the host reports it, with its kind number riding along.
 fn product_raw(id: &str, kind: i64) -> StoreKitProduct {
     StoreKitProduct {
         id: id.to_owned(),
@@ -111,7 +96,6 @@ fn product_raw(id: &str, kind: i64) -> StoreKitProduct {
     }
 }
 
-/// The one host this process registers, answering from the shared fixture.
 fn fixture() -> &'static Fixture {
     static FIXTURE: OnceLock<Fixture> = OnceLock::new();
     FIXTURE.get_or_init(|| {
@@ -121,7 +105,6 @@ fn fixture() -> &'static Fixture {
                 let errors = Arc::clone(&fixture.products_errors);
                 let answers = Arc::clone(&fixture.products_answers);
                 Arc::new(move |_ids: Vec<String>| {
-                    // A queued error wins, then a queued listing, then the empty default.
                     let answer = match lock(&errors).pop_front() {
                         Some(raw) => Err(StoreKitCode {
                             raw,
@@ -224,7 +207,6 @@ fn a_storekit_cancel_and_a_pending_purchase_resolve_as_documented() {
     run(async {
         purchases.initialize().await.unwrap();
 
-        // A user cancel carries paymentCancelled's number (2) and resolves Cancelled.
         fixture.push_purchase_answer(Err(StoreKitCode {
             raw: 2,
             message: "payment cancelled".to_owned(),
@@ -235,7 +217,6 @@ fn a_storekit_cancel_and_a_pending_purchase_resolve_as_documented() {
             .unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Cancelled);
 
-        // A pending Ask-to-Buy outcome arrives as state 0 and resolves Ok, still pending.
         fixture.push_purchase_answer(Ok(pending_raw("pro_unlock")));
         let purchase = purchases
             .purchase("pro_unlock", PurchaseOptions::default())
@@ -254,7 +235,6 @@ fn consuming_a_consumable_finishes_and_refuses_a_non_consumable() {
     run(async {
         purchases.initialize().await.unwrap();
 
-        // The consumable buys; the kind lookup sees 0, and StoreKit's finish is the consume.
         fixture.push_purchase_answer(Ok(completed_raw("coins_100")));
         let coins = purchases
             .purchase("coins_100", PurchaseOptions::default())
@@ -268,7 +248,6 @@ fn consuming_a_consumable_finishes_and_refuses_a_non_consumable() {
             "consuming a consumable finishes its transaction"
         );
 
-        // The non-consumable buys; consuming it is refused before finish is reached.
         fixture.push_purchase_answer(Ok(completed_raw("pro_unlock")));
         let unlock = purchases
             .purchase("pro_unlock", PurchaseOptions::default())
@@ -293,7 +272,6 @@ fn malformed_storekit_payloads_are_backend() {
     run(async {
         purchases.initialize().await.unwrap();
 
-        // A product kind the bridge does not know rides along as the status.
         fixture.push_products(vec![product_raw("pro_unlock", 9)]);
         let error = purchases
             .products(&["pro_unlock".to_owned()])
@@ -302,7 +280,6 @@ fn malformed_storekit_payloads_are_backend() {
         assert_eq!(error.kind(), ErrorKind::Backend);
         assert_eq!(error.status(), Some(9));
 
-        // A transaction state the bridge does not know rides along as the status.
         let mut unknown_state = completed_raw("pro_unlock");
         unknown_state.state = 7;
         fixture.push_purchase_answer(Ok(unknown_state));
@@ -313,7 +290,6 @@ fn malformed_storekit_payloads_are_backend() {
         assert_eq!(error.kind(), ErrorKind::Backend);
         assert_eq!(error.status(), Some(7));
 
-        // A completed purchase with no receipt could verify against nothing.
         let mut no_receipt = completed_raw("pro_unlock");
         no_receipt.json_receipt = String::new();
         fixture.push_purchase_answer(Ok(no_receipt));
@@ -324,7 +300,6 @@ fn malformed_storekit_payloads_are_backend() {
         assert_eq!(error.kind(), ErrorKind::Backend);
         assert_eq!(error.status(), None);
 
-        // An empty storefront answers the same way.
         fixture.push_storefront(String::new());
         let error = purchases.country_code().await.unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Backend);

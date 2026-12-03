@@ -1,5 +1,3 @@
-//! The reactive entitlements read on `Headless`: it wakes only on change, and reads again on foreground.
-
 use std::{
     future::Future,
     sync::{
@@ -20,9 +18,7 @@ use nsh_testing::Headless;
 static RUNS: AtomicUsize = AtomicUsize::new(0);
 static FAKE: OnceLock<FakeBackend> = OnceLock::new();
 static STORE: OnceLock<Purchases> = OnceLock::new();
-/// The latest read's handle, which outlives its owner once Remove dismissed it.
 static HANDLE: Mutex<Option<Entitlements>> = Mutex::new(None);
-/// The engines share the fake and the counter, so the tests take turns.
 static SERIAL: Mutex<()> = Mutex::new(());
 
 fn fake() -> FakeBackend {
@@ -37,7 +33,6 @@ fn run<F: Future>(future: F) -> F::Output {
         .block_on(future)
 }
 
-/// The one initialized store over the fake: the hook reads before its first render otherwise.
 fn store() -> Purchases {
     STORE
         .get_or_init(|| {
@@ -79,7 +74,6 @@ pub fn Probe() -> impl IntoElement {
         )
 }
 
-/// The read, made under the `when` region's owner so Remove dismisses it.
 fn reader() -> impl IntoElement {
     let entitlements = use_entitlements(&store());
     *HANDLE.lock().unwrap_or_else(PoisonError::into_inner) = Some(entitlements);
@@ -107,7 +101,6 @@ fn start() -> Result<Headless, String> {
     Headless::start(config).map_err(|e| format!("the engine did not start: {e}"))
 }
 
-/// The fixture answer: one active unlock.
 fn unlock() -> Entitlement {
     Entitlement {
         product_id: "pro_unlock".to_owned(),
@@ -116,7 +109,6 @@ fn unlock() -> Entitlement {
     }
 }
 
-/// The fixture answer after a renewal: the unlock plus a monthly subscription.
 fn renewed() -> Vec<Entitlement> {
     vec![
         unlock(),
@@ -189,7 +181,6 @@ fn a_changed_answer_reaches_the_binding_on_return_to_the_foreground() -> Result<
     let mut app = start()?;
     app.wait_for("ready pro_unlock")?;
 
-    // A subscription renewed while the app was away.
     leave_foreground(&mut app)?;
     fake().set_entitlements(Ok(renewed()));
     return_to_foreground(&mut app)?;
@@ -214,13 +205,11 @@ fn refresh_does_nothing_once_the_owner_is_gone() -> Result<(), String> {
     let mut app = start()?;
     app.wait_for("ready pro_unlock")?;
 
-    // While the owner lives, a refresh reads the store again.
     let reads = fake().entitlement_reads();
     app.press("role:button[Refresh]")?;
     app.run_for(Duration::from_millis(50))?;
     assert_eq!(fake().entitlement_reads(), reads + 1);
 
-    // The handle outlives Remove, and its refresh must not read.
     app.press("role:button[Remove]")?;
     app.run_for(Duration::from_millis(50))?;
     let after = fake().entitlement_reads();

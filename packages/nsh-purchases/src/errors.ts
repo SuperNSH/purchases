@@ -1,4 +1,3 @@
-/** The codes a purchases rejection carries. Apps match on `code`. */
 export type PurchaseErrorCode =
   | "ERR_PURCHASES_NOT_AVAILABLE"
   | "ERR_PURCHASES_NOT_INITIALIZED"
@@ -14,7 +13,6 @@ export type PurchaseErrorCode =
   | "ERR_PURCHASES_INVALID_ARGUMENT"
   | "ERR_PURCHASES_BACKEND";
 
-/** Same wording as the Rust crate's messages. None holds the receipt or any user data. */
 const MESSAGES: Record<PurchaseErrorCode, string> = {
   ERR_PURCHASES_NOT_AVAILABLE:
     "In-app purchases are not available on this target, or no host has registered.",
@@ -36,7 +34,6 @@ const MESSAGES: Record<PurchaseErrorCode, string> = {
 
 const KNOWN = new Set<string>(Object.keys(MESSAGES));
 
-/** A rejection of the purchases API. `code` is the stable name; the message says what to do. */
 export class PurchasesError extends Error {
   readonly code: PurchaseErrorCode;
 
@@ -47,16 +44,10 @@ export class PurchasesError extends Error {
   }
 }
 
-/** The error for a known code. */
 export function purchasesError(code: PurchaseErrorCode): PurchasesError {
   return new PurchasesError(code);
 }
 
-/**
- * Turns whatever the native side or a host threw into a coded `PurchasesError`. A host's
- * rejection carries `ERR_NSH_HOST_ERROR`, and its message starts with the code, as
- * `ERR_PURCHASES_CANCELLED: text`. Anything unknown is a backend failure.
- */
 export function asPurchasesError(error: unknown): PurchasesError {
   if (error instanceof PurchasesError) return error;
   const raw = (error ?? {}) as { code?: unknown; message?: unknown };

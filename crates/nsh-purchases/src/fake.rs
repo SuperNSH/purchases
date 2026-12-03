@@ -1,5 +1,3 @@
-//! A backend with scripted answers. Tests use it, and so can an app that runs without a store.
-
 use std::{
     future::ready,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
@@ -14,15 +12,9 @@ use crate::{
     options::PurchaseOptions,
 };
 
-/// The sandbox time the fake stamps its purchases with, in milliseconds since the epoch.
 const SANDBOX_NOW_MS: u64 = 1_735_689_600_000;
-/// How long the fake's subscription entitlement runs from the sandbox time.
 const MONTH_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 
-/// A backend whose answers the test sets, and whose purchase the test answers.
-///
-/// Like a store, a cancel does not answer the purchase: the test answers it, as the store
-/// would. Clones share one state.
 #[derive(Clone)]
 pub struct FakeBackend {
     state: Arc<Mutex<FakeState>>,
@@ -53,14 +45,12 @@ struct FakeState {
 }
 
 impl Default for FakeBackend {
-    /// A store with the three fixture products and nothing bought yet.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl FakeBackend {
-    /// A store listing the fixture products: `pro_unlock`, `coins_100` and `pro_monthly`.
     pub fn new() -> Self {
         Self {
             state: Arc::new(Mutex::new(FakeState {
@@ -93,38 +83,30 @@ impl FakeBackend {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Sets what `is_available` answers.
     pub fn set_available(&self, answer: Result<bool, PurchasesError>) {
         self.lock().available = answer;
     }
 
-    /// Makes the next purchase fail with `error`, as a store does when it rejects the payment.
     pub fn set_next_purchase_error(&self, error: PurchasesError) {
         self.lock().next_purchase_error = Some(error);
     }
 
-    /// Sets what `entitlements` answers. Without one it computes from the delivered purchases.
     pub fn set_entitlements(&self, answer: Result<Vec<Entitlement>, PurchasesError>) {
         self.lock().entitlements = Some(answer);
     }
 
-    /// Sets what `restore` answers. Without one it returns the delivered purchases as restored.
     pub fn set_restore_answer(&self, answer: Result<Vec<Purchase>, PurchasesError>) {
         self.lock().restore = Some(answer);
     }
 
-    /// Whether a purchase is waiting for its answer.
     pub fn purchase_pending(&self) -> bool {
         self.lock().waiting.is_some()
     }
 
-    /// The purchase the fake prepared for the waiting call, receipt and timestamps included.
     pub fn prepared_purchase(&self) -> Option<Purchase> {
         self.lock().prepared.clone()
     }
 
-    /// Answers the waiting purchase. Returns `false` when none waits; an answer no call waits
-    /// for anymore is dropped, as a late store answer is.
     pub fn finish_purchase(&self, answer: Result<Purchase, PurchasesError>) -> bool {
         let waiting = {
             let mut state = self.lock();
@@ -143,57 +125,46 @@ impl FakeBackend {
         }
     }
 
-    /// How many purchases went through to the store, answered or still waiting.
     pub fn purchases_started(&self) -> usize {
         self.lock().purchases
     }
 
-    /// How many purchases were finished.
     pub fn finishes(&self) -> usize {
         self.lock().finishes
     }
 
-    /// How many purchases were consumed.
     pub fn consumes(&self) -> usize {
         self.lock().consumes
     }
 
-    /// How many times restore ran.
     pub fn restores(&self) -> usize {
         self.lock().restores
     }
 
-    /// How many times the store was asked to cancel its purchase.
     pub fn cancels(&self) -> usize {
         self.lock().cancels
     }
 
-    /// How many times products were queried.
     pub fn product_queries(&self) -> usize {
         self.lock().product_queries
     }
 
-    /// How many times entitlements were read.
     pub fn entitlement_reads(&self) -> usize {
         self.lock().entitlement_reads
     }
 
-    /// The ids the last product query asked for.
     pub fn last_product_ids(&self) -> Option<Vec<String>> {
         self.lock().last_product_ids.clone()
     }
 
-    /// The id and options of the last purchase the store took.
     pub fn last_purchase(&self) -> Option<(String, PurchaseOptions)> {
         self.lock().last_purchase.clone()
     }
 
-    /// The id of the last finished purchase.
     pub fn last_finished(&self) -> Option<String> {
         self.lock().last_finished.clone()
     }
 
-    /// The id of the last consumed purchase.
     pub fn last_consumed(&self) -> Option<String> {
         self.lock().last_consumed.clone()
     }
@@ -252,7 +223,6 @@ impl Backend for FakeBackend {
             state.prepared = Some(purchase);
             receiver
         };
-        // The store answers on its own schedule; a dropped listener just drops the answer.
         Box::pin(async move {
             receiver
                 .await
@@ -344,8 +314,6 @@ impl Backend for FakeBackend {
             match state.entitlements.clone() {
                 Some(answer) => answer,
                 None => {
-                    // A right comes from a delivered, unconsumed, non-pending purchase; the
-                    // newest purchase of a product wins.
                     let mut owned: Vec<Entitlement> = Vec::new();
                     for purchase in &state.delivered {
                         if state.consumed.contains(&purchase.id)
@@ -386,7 +354,6 @@ impl Backend for FakeBackend {
     }
 }
 
-/// The sandbox fixture catalogue, as the references' tests list their products.
 fn fixture_products() -> Vec<Product> {
     vec![
         Product {

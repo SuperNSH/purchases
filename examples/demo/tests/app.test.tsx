@@ -1,6 +1,3 @@
-// The demo's screen: the fake store's products, its sheet answers (approved, pending,
-// cancelled, declined), the pending queue with finish and consume, restore, and the
-// entitlements with the subscription's expiry. Every test opens its own fresh store.
 import { open, test } from "nsh/test";
 
 const WINDOW = { width: 700, height: 900 };

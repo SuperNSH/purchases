@@ -1,5 +1,3 @@
-//! `Purchases` through the fake backend: one purchase at a time, one answer per call, cancellation.
-
 use std::{future::Future, sync::Arc, time::Duration};
 
 use nsh_purchases::{
@@ -15,7 +13,6 @@ fn run<F: Future>(future: F) -> F::Output {
         .block_on(future)
 }
 
-/// Yields until `ready` holds, so a spawned call has reached the store.
 async fn settle(ready: impl Fn() -> bool) {
     for _ in 0..1000 {
         if ready() {
@@ -26,7 +23,6 @@ async fn settle(ready: impl Fn() -> bool) {
     panic!("the store never saw the call");
 }
 
-/// A sandbox purchase of `product_id`, as the store would report it.
 fn store_purchase(product_id: &str, state: PurchaseState) -> Purchase {
     Purchase {
         id: format!("tx-{product_id}"),
@@ -37,7 +33,6 @@ fn store_purchase(product_id: &str, state: PurchaseState) -> Purchase {
     }
 }
 
-/// Starts a purchase on its own task, and waits until the fake holds it in flight.
 async fn start_purchase(
     purchases: &Purchases,
     fake: &FakeBackend,
@@ -52,7 +47,6 @@ async fn start_purchase(
     handle
 }
 
-/// Initializes the store over a fake backend, ready for a call.
 fn store(fake: &FakeBackend) -> Purchases {
     let purchases = Purchases::with_backend(Arc::new(fake.clone()));
     run(async {
@@ -61,7 +55,6 @@ fn store(fake: &FakeBackend) -> Purchases {
     purchases
 }
 
-/// The options with the opt-in timeout. `PurchaseOptions` is non-exhaustive, so fields are set one by one.
 #[allow(clippy::field_reassign_with_default)]
 fn options_with_timeout(timeout: Duration) -> PurchaseOptions {
     let mut options = PurchaseOptions::default();
@@ -69,7 +62,6 @@ fn options_with_timeout(timeout: Duration) -> PurchaseOptions {
     options
 }
 
-/// The options with a quantity, for the consumable checks.
 #[allow(clippy::field_reassign_with_default)]
 fn options_with_quantity(quantity: u32) -> PurchaseOptions {
     let mut options = PurchaseOptions::default();
@@ -134,7 +126,6 @@ fn cancel_resolves_the_running_purchase_as_cancelled() {
         assert_eq!(error.kind(), ErrorKind::Cancelled);
         assert_eq!(fake.cancels(), 1);
 
-        // The store answers after the cancel; the late answer must be dropped whole.
         assert!(fake.finish_purchase(Ok(store_purchase("pro_unlock", PurchaseState::Purchased))));
         let next = start_purchase(&purchases, &fake, "coins_100", PurchaseOptions::default()).await;
         assert!(fake.finish_purchase(Ok(store_purchase("coins_100", PurchaseState::Purchased))));
@@ -159,7 +150,6 @@ fn a_timeout_resolves_with_the_timeout_code_and_the_gate_recovers() {
         let error = first.await.unwrap().unwrap_err();
         assert_eq!(error.code(), "ERR_PURCHASES_TIMEOUT");
 
-        // The timeout freed the gate: the next purchase runs while the first is still unanswered.
         let second =
             start_purchase(&purchases, &fake, "pro_unlock", PurchaseOptions::default()).await;
         assert!(fake.finish_purchase(Ok(store_purchase("pro_unlock", PurchaseState::Purchased))));
@@ -203,7 +193,6 @@ fn calls_before_initialize_are_not_initialized() {
         let error = purchases.restore().await.unwrap_err();
         assert_eq!(error.kind(), ErrorKind::NotInitialized);
 
-        // is_available is the one call allowed before initialize.
         assert!(purchases.is_available().await.unwrap());
     });
 }
@@ -306,7 +295,6 @@ fn a_purchase_resolves_exactly_once() {
             "the receipt reaches the app exactly as the store gave it"
         );
 
-        // A second answer to a finished purchase has nothing to resolve.
         assert!(!fake.finish_purchase(Ok(store_purchase("coins_100", PurchaseState::Purchased))));
     });
 }
@@ -319,7 +307,6 @@ fn a_pending_purchase_resolves_with_a_pending_state() {
         let call =
             start_purchase(&purchases, &fake, "pro_monthly", PurchaseOptions::default()).await;
         assert!(fake.finish_purchase(Ok(store_purchase("pro_monthly", PurchaseState::Pending))));
-        // Pending is not a failure: the call resolves Ok, awaiting approval.
         let purchase = call.await.unwrap().unwrap();
         assert_eq!(purchase.state, PurchaseState::Pending);
     });
@@ -349,7 +336,6 @@ fn an_already_owned_product_is_already_owned() {
             .unwrap_err();
         assert_eq!(error.kind(), ErrorKind::AlreadyOwned);
 
-        // The scripted error was consumed once, and the gate freed: the next purchase runs.
         let next = start_purchase(&purchases, &fake, "coins_100", PurchaseOptions::default()).await;
         assert!(fake.finish_purchase(Ok(store_purchase("coins_100", PurchaseState::Purchased))));
         assert_eq!(next.await.unwrap().unwrap().product_id, "coins_100");
@@ -516,7 +502,6 @@ fn entitlements_respect_expiry() {
     let fake = FakeBackend::new();
     let purchases = store(&fake);
     run(async {
-        // The store's own records: a lapsed monthly reports not active, with the expiry it lapsed at.
         fake.set_entitlements(Ok(vec![
             Entitlement {
                 product_id: "pro_unlock".to_owned(),
@@ -548,7 +533,6 @@ fn entitlements_respect_expiry() {
 
 #[test]
 fn an_unsupported_target_is_not_available() {
-    // No host was registered in this process, so new() lands on the unsupported backend.
     let purchases = Purchases::new();
     run(async {
         assert!(!purchases.is_available().await.unwrap());
@@ -564,7 +548,6 @@ fn concurrent_non_purchase_calls_do_not_claim_the_gate() {
     run(async {
         let call = start_purchase(&purchases, &fake, "coins_100", PurchaseOptions::default()).await;
 
-        // Queries answer while the purchase runs; none of them claims the purchase gate.
         let products = purchases
             .products(&["pro_unlock".to_owned()])
             .await
@@ -617,7 +600,6 @@ fn every_error_code_round_trips() {
         assert!(!error.to_string().is_empty());
     }
 
-    // Every kind also reaches the caller with its code through the store.
     let fake = FakeBackend::new();
     let purchases = store(&fake);
     run(async {

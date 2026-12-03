@@ -3,33 +3,24 @@ import { asPurchasesError, type PurchasesError } from "./errors";
 import { Purchases } from "./purchases";
 import type { Entitlement } from "./store";
 
-/** Where the entitlements read stands. */
 export type EntitlementsState =
   | { status: "checking" }
   | { status: "ready"; entitlements: Entitlement[] }
   | { status: "failed"; error: PurchasesError };
 
-/** A reactive read of the entitlements. */
 export interface Entitlements {
   state(): EntitlementsState;
   refresh(): void;
 }
 
 export interface UseEntitlementsOptions {
-  /** The store to ask. Defaults to the Rust crate's. */
   purchases?: Purchases;
 }
 
-// NSH 0.6.0's web runtime exports `lifecycle` too (nsh-platform-web/web/browser/bootstrap.js);
-// the guard is cheap safety for a runtime without it: treat that as active, so the first read still runs.
 function lifecycleState(): "active" | "inactive" | "background" {
   return typeof lifecycle === "function" ? lifecycle() : "active";
 }
 
-/**
- * Reads what the user owns, as a reactive value. A binding on `state()` runs again only when the
- * answer changes. The read ends when the component goes.
- */
 export function useEntitlements(options: UseEntitlementsOptions = {}): Entitlements {
   const purchases = options.purchases ?? new Purchases();
   const state = signal<EntitlementsState>({ status: "checking" });
@@ -45,7 +36,6 @@ export function useEntitlements(options: UseEntitlementsOptions = {}): Entitleme
   };
 
   const check = () => {
-    // The handle can outlive its component, and a read then has no owner to land in.
     if (gone) return;
     const attempt = ++latest;
     purchases.entitlements().then(

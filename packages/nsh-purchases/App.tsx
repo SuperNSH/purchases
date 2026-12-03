@@ -1,12 +1,10 @@
 import { mount, signal, Text, View } from "nsh";
 import { type EntitlementsState, Purchases, PurchasesError, useEntitlements } from "./src";
 
-/** The device's own store, through the Rust crate. */
 const purchases = new Purchases();
 
 const message = signal("nothing yet");
 
-// The demo connects once at start, so both rows can answer; with no host the reads say their code.
 void purchases.initialize().catch(() => undefined);
 
 function describe(state: EntitlementsState): string {

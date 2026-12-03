@@ -13,7 +13,6 @@ import {
 } from "../../packages/nsh-purchases/src";
 import { memoryBackend } from "../../packages/nsh-purchases/src/memory";
 
-/** The fake store every action below runs on: no real store, no real money. */
 const backend = memoryBackend();
 const purchases = new Purchases({ backend });
 
@@ -29,7 +28,6 @@ const storeState = signal("connecting");
 const ready = signal(false);
 const products = signal<Product[]>([]);
 const pendingList = signal<Purchase[]>([]);
-/** The product whose fake store sheet stands open; empty when no purchase runs. */
 const sheetFor = signal("");
 const message = signal("nothing yet");
 const detail = signal("");
@@ -67,7 +65,6 @@ function describeRights(state: EntitlementsState): string {
   return "what the user owns right now";
 }
 
-/** A separate helper narrows the state once; a second `state()` call in JSX would not. */
 function rightsRows(state: EntitlementsState): JSX.Element | null {
   if (state.status !== "ready") return null;
   return (
@@ -119,7 +116,6 @@ function Store() {
     );
   };
 
-  // The sheet's answer, as the fake store would give it: a state, or a code to reject with.
   const answer = (asStore: PurchaseState | PurchaseErrorCode) => {
     backend.finishPurchase(asStore);
   };
@@ -268,7 +264,6 @@ function Store() {
 }
 
 function App() {
-  // A component's body runs once; `If` is what answers a signal changing later.
   return (
     <If
       when={ready()}

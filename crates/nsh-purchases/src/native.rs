@@ -1,6 +1,3 @@
-//! The store as TSX sees it: `NativePurchases`, a class whose async members reject with a
-//! `code` on failure. Results are plain objects; the store connection stays on the Rust side.
-
 use std::time::Duration;
 
 use nsh_core::prelude::*;
@@ -12,65 +9,42 @@ use crate::{
     purchases::Purchases,
 };
 
-/// The options of one purchase, from TSX. Unset fields keep the defaults.
 #[derive(JsObject, Clone, Debug, Default)]
 pub struct NativePurchaseOptions {
-    /// How many of the product to buy. The default is one.
     pub quantity: Option<u32>,
-    /// Declared to the store as the buyer's app-side username. Apple reads it; others ignore it.
     pub application_username: Option<String>,
-    /// The longest the purchase waits for its answer, in milliseconds. Off unless set; unused
-    /// on the web.
     pub timeout_ms: Option<u64>,
 }
 
-/// A product the store lists, as TSX reads it.
 #[derive(JsObject, Clone, Debug)]
 pub struct NativeProduct {
-    /// The store's id.
     pub id: String,
-    /// The store's display name.
     pub title: String,
-    /// The store's description.
     pub description: String,
-    /// The price as the store shows it, such as `"4.99"`.
     pub price: String,
-    /// The storefront's ISO currency code, when the store names one.
     #[prop(skip_none)]
     pub currency_code: Option<String>,
-    /// `"consumable"`, `"nonConsumable"` or `"subscription"`.
     pub kind: String,
 }
 
-/// One purchase, as TSX reads it.
 #[derive(JsObject, Clone, Debug)]
 pub struct NativePurchase {
-    /// The store's transaction id.
     pub id: String,
-    /// The product's id.
     pub product_id: String,
-    /// `"pending"`, `"purchased"` or `"restored"`.
     pub state: String,
-    /// The store's verification payload, for app-side validation.
     pub receipt: String,
-    /// When the store says the payment happened, in milliseconds since the epoch.
     #[prop(skip_none)]
     pub purchased_at_ms: Option<u64>,
 }
 
-/// A right an owned product grants, as TSX reads it.
 #[derive(JsObject, Clone, Debug)]
 pub struct NativeEntitlement {
-    /// The product's id.
     pub product_id: String,
-    /// Whether the right holds right now.
     pub active: bool,
-    /// When the right ends, in milliseconds since the epoch; subscriptions only.
     #[prop(skip_none)]
     pub expires_at_ms: Option<u64>,
 }
 
-/// A store handle. Create one and keep it; every handle shares the platform's purchase gate.
 #[class]
 pub struct NativePurchases {
     purchases: Purchases,
@@ -78,26 +52,22 @@ pub struct NativePurchases {
 
 #[class]
 impl NativePurchases {
-    /// The platform's store.
     pub fn new() -> NativePurchases {
         NativePurchases {
             purchases: Purchases::new(),
         }
     }
 
-    /// Whether a store exists on this target.
     pub async fn is_available(this: Instance<Self>) -> Result<bool, JsError> {
         let purchases = this.with(|native| native.purchases.clone());
         purchases.is_available().await.map_err(into_js)
     }
 
-    /// Connects to the store. `Ok` once connected; further calls are `Ok` without asking again.
     pub async fn initialize(this: Instance<Self>) -> Result<(), JsError> {
         let purchases = this.with(|native| native.purchases.clone());
         purchases.initialize().await.map_err(into_js)
     }
 
-    /// The products the store lists for `ids`, found ones only.
     pub async fn products(
         this: Instance<Self>,
         ids: Vec<String>,
@@ -107,7 +77,6 @@ impl NativePurchases {
         Ok(products.into_iter().map(native_product).collect())
     }
 
-    /// Buys `productId`. Resolves once, with the purchase or a coded rejection.
     pub async fn purchase(
         this: Instance<Self>,
         product_id: String,
@@ -122,48 +91,41 @@ impl NativePurchases {
         Ok(native_purchase(purchase))
     }
 
-    /// Finishes the purchase: Apple's finish, Android's acknowledge.
     pub async fn finish(this: Instance<Self>, purchase: NativePurchase) -> Result<(), JsError> {
         let purchases = this.with(|native| native.purchases.clone());
         let purchase = model_purchase(purchase)?;
         purchases.finish(&purchase).await.map_err(into_js)
     }
 
-    /// Consumes a consumable's purchase, so it can be bought again.
     pub async fn consume(this: Instance<Self>, purchase: NativePurchase) -> Result<(), JsError> {
         let purchases = this.with(|native| native.purchases.clone());
         let purchase = model_purchase(purchase)?;
         purchases.consume(&purchase).await.map_err(into_js)
     }
 
-    /// Returns the owned purchases, as restore delivers them.
     pub async fn restore(this: Instance<Self>) -> Result<Vec<NativePurchase>, JsError> {
         let purchases = this.with(|native| native.purchases.clone());
         let restored = purchases.restore().await.map_err(into_js)?;
         Ok(restored.into_iter().map(native_purchase).collect())
     }
 
-    /// The unfinished purchases: the queue awaiting finish, consume or approval.
     pub async fn pending(this: Instance<Self>) -> Result<Vec<NativePurchase>, JsError> {
         let purchases = this.with(|native| native.purchases.clone());
         let pending = purchases.pending().await.map_err(into_js)?;
         Ok(pending.into_iter().map(native_purchase).collect())
     }
 
-    /// The rights the owned products grant right now.
     pub async fn entitlements(this: Instance<Self>) -> Result<Vec<NativeEntitlement>, JsError> {
         let purchases = this.with(|native| native.purchases.clone());
         let entitlements = purchases.entitlements().await.map_err(into_js)?;
         Ok(entitlements.into_iter().map(native_entitlement).collect())
     }
 
-    /// The storefront's ISO country code, such as `"US"`.
     pub async fn country_code(this: Instance<Self>) -> Result<String, JsError> {
         let purchases = this.with(|native| native.purchases.clone());
         purchases.country_code().await.map_err(into_js)
     }
 
-    /// Cancels the running purchase. Resolves `true` when a purchase was running.
     pub async fn cancel(this: Instance<Self>) -> Result<bool, JsError> {
         let purchases = this.with(|native| native.purchases.clone());
         purchases.cancel().await.map_err(into_js)
@@ -176,7 +138,6 @@ impl Default for NativePurchases {
     }
 }
 
-/// The error a rejection carries: its message, and the `code` apps match on.
 fn into_js(error: PurchasesError) -> JsError {
     JsError::Error(error.kind().message().to_owned()).with_code(error.code())
 }
@@ -232,7 +193,6 @@ fn native_entitlement(entitlement: Entitlement) -> NativeEntitlement {
     }
 }
 
-/// Turns a TSX purchase back into the crate's, refusing a state it does not know.
 fn model_purchase(purchase: NativePurchase) -> Result<Purchase, JsError> {
     let state = match purchase.state.as_str() {
         "pending" => PurchaseState::Pending,
@@ -253,7 +213,6 @@ fn model_purchase(purchase: NativePurchase) -> Result<Purchase, JsError> {
     })
 }
 
-/// Turns the TSX options into the crate's.
 fn to_purchase_options(options: NativePurchaseOptions) -> PurchaseOptions {
     PurchaseOptions {
         quantity: options.quantity.unwrap_or(1),

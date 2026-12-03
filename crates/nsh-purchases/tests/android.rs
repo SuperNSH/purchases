@@ -1,6 +1,3 @@
-//! The Android bridge against a scripted Billing host: every raw code maps to its documented
-//! kind, and finishing acknowledges while consuming consumes.
-
 use std::{
     collections::VecDeque,
     future::Future,
@@ -18,10 +15,8 @@ fn run<F: Future>(future: F) -> F::Output {
         .block_on(future)
 }
 
-/// The tests take turns: the process has the one host, answering from one scripted fixture.
 static TURNS: Mutex<()> = Mutex::new(());
 
-/// Every BillingResponseCode the bridge documents, with the stable kind it becomes.
 const BILLING_MAP: [(i64, &str); 12] = [
     (android::SERVICE_TIMEOUT, "ERR_PURCHASES_NETWORK"),
     (
@@ -40,7 +35,6 @@ const BILLING_MAP: [(i64, &str); 12] = [
     (android::NETWORK_ERROR, "ERR_PURCHASES_NETWORK"),
 ];
 
-/// The scripted answers the shared host hands out. A queue with nothing queued answers the default.
 #[derive(Default)]
 struct Fixture {
     products_errors: Arc<Mutex<VecDeque<i64>>>,
@@ -55,33 +49,27 @@ fn lock<T>(slot: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Fixture {
-    /// Makes the next products call answer with the raw store code.
     fn push_products_error(&self, raw: i64) {
         lock(&self.products_errors).push_back(raw);
     }
 
-    /// Makes the next purchase answer with `answer`.
     fn push_purchase_answer(&self, answer: Result<BillingPurchase, BillingCode>) {
         lock(&self.purchase_answers).push_back(answer);
     }
 
-    /// Sets what queryPurchases reports as still needing action.
     fn set_unfinished(&self, waiting: Vec<BillingPurchase>) {
         *lock(&self.unfinished) = waiting;
     }
 
-    /// The tokens acknowledge was asked to act on, in order.
     fn acknowledged(&self) -> Vec<String> {
         lock(&self.acknowledged).clone()
     }
 
-    /// The tokens consume was asked to act on, in order.
     fn consumed(&self) -> Vec<String> {
         lock(&self.consumed).clone()
     }
 }
 
-/// A purchased raw transaction, as queryPurchases reports it, with its kind riding along.
 fn purchased_raw(product_id: &str, kind: i64) -> BillingPurchase {
     BillingPurchase {
         purchase_token: format!("token-{product_id}"),
@@ -93,7 +81,6 @@ fn purchased_raw(product_id: &str, kind: i64) -> BillingPurchase {
     }
 }
 
-/// The one host this process registers, answering from the shared fixture.
 fn fixture() -> &'static Fixture {
     static FIXTURE: OnceLock<Fixture> = OnceLock::new();
     FIXTURE.get_or_init(|| {
@@ -210,7 +197,6 @@ fn finishing_acknowledges_and_consuming_consumes() {
     run(async {
         purchases.initialize().await.unwrap();
 
-        // The consumable buys, and consuming it reaches the store's consume.
         fixture.push_purchase_answer(Ok(purchased_raw("coins_100", android::KIND_CONSUMABLE)));
         let coins = purchases
             .purchase("coins_100", PurchaseOptions::default())
@@ -228,7 +214,6 @@ fn finishing_acknowledges_and_consuming_consumes() {
             "a consumable is not acknowledged"
         );
 
-        // The non-consumable buys, and finishing it reaches the store's acknowledge.
         fixture.push_purchase_answer(Ok(purchased_raw(
             "pro_unlock",
             android::KIND_NON_CONSUMABLE,
@@ -244,7 +229,6 @@ fn finishing_acknowledges_and_consuming_consumes() {
             "finishing acknowledges the token once"
         );
 
-        // A non-consumable never reaches the store's consume.
         fixture.set_unfinished(vec![purchased_raw(
             "pro_unlock",
             android::KIND_NON_CONSUMABLE,
@@ -267,7 +251,6 @@ fn unknown_purchase_states_are_backend() {
         Purchases::with_backend(android::native_backend().expect("the host registered"));
     run(async {
         purchases.initialize().await.unwrap();
-        // UNSPECIFIED (0) and undocumented numbers name no action, so the number rides along.
         for state in [0_i64, 7] {
             let mut raw = purchased_raw("coins_100", android::KIND_CONSUMABLE);
             raw.state = state;

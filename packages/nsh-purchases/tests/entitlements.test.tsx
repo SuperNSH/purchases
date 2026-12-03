@@ -10,7 +10,6 @@ import {
   useEntitlements,
 } from "../src";
 
-/** Lets the hook's read settle, as `delivered` does for the facade's answers. */
 async function delivered(): Promise<void> {
   for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
 }
@@ -71,7 +70,6 @@ test("refresh reads again, so a later purchase appears", async () => {
 });
 
 test("a stale read's answer is ignored once a newer one runs", async () => {
-  // One resolver per entitlements read, in call order, so a superseded read can answer late.
   const answers: Array<(entitlements: Entitlement[]) => void> = [];
   const backend: PurchasesBackend = {
     isAvailable: async () => true,
@@ -109,7 +107,6 @@ test("the hook stops reading once its component is gone", async () => {
   let reads = 0;
   const counting: PurchasesBackend = {
     ...backend,
-    // The memory backend counts its calls except this one; count it here.
     entitlements: async () => {
       reads += 1;
       return await backend.entitlements();
@@ -128,7 +125,6 @@ test("the hook stops reading once its component is gone", async () => {
   expect(handle?.state()).toEqual({ status: "ready", entitlements: [] });
 
   dispose();
-  // A read now would fail against the flipped backend and flip the state with it.
   backend.setAvailable(false);
   handle?.refresh();
   await delivered();

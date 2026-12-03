@@ -3,9 +3,7 @@ import { purchasesError, type PurchaseErrorCode } from "./errors";
 import type { PurchaseOptions } from "./options";
 import type { Entitlement, Product, Purchase, PurchaseState } from "./store";
 
-/** The sandbox time the fixtures stamp their purchases with, mirroring the crate's fake. */
 const SANDBOX_NOW_MS = 1_735_689_600_000;
-/** How long the fixture subscription's entitlement runs from the sandbox time. */
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 
 const FIXTURES: Product[] = [
@@ -35,19 +33,13 @@ const FIXTURES: Product[] = [
   },
 ];
 
-/** The answers a memory backend gives. Each call answers what the config says. */
 export interface MemoryPurchasesConfig {
-  /** Whether a store exists. `false` answers `ERR_PURCHASES_NOT_AVAILABLE` like an unsupported target. */
   available?: boolean;
-  /** The catalog `products` answers with. Defaults to the sandbox fixtures above. */
   products?: Product[];
-  /** The storefront `countryCode` answers with. Defaults to `"US"`. */
   storefront?: string;
 }
 
-/** A backend the test drives: it finishes purchases and counts what was asked. */
 export interface MemoryPurchases extends PurchasesBackend {
-  /** Answers the waiting purchase: a state to resolve with, a full purchase, or a code to reject with. */
   finishPurchase(answer: PurchaseState | Purchase | PurchaseErrorCode): boolean;
   purchasePending(): boolean;
   purchases(): number;
@@ -66,11 +58,6 @@ function isErrorCode(value: PurchaseState | PurchaseErrorCode): value is Purchas
   return value.startsWith("ERR_");
 }
 
-/**
- * A memory backend, for tests and for apps that run without a store. It answers with the sandbox
- * fixtures the Rust fake uses: `pro_unlock`, `coins_100` and `pro_monthly`, with sandbox receipts.
- * Like a store, a cancel does not answer the purchase: the test answers it, as the store would.
- */
 export function memoryBackend(config: MemoryPurchasesConfig = {}): MemoryPurchases {
   let available = config.available ?? true;
   const catalog = [...(config.products ?? FIXTURES)];
@@ -194,7 +181,6 @@ export function memoryBackend(config: MemoryPurchasesConfig = {}): MemoryPurchas
 
     entitlements: async () => {
       if (!available) throw purchasesError("ERR_PURCHASES_NOT_AVAILABLE");
-      // A right comes from a delivered, unconsumed, non-pending purchase; the newest wins.
       const latest = new Map<string, Purchase>();
       for (const purchase of delivered) {
         if (consumed.has(purchase.id) || purchase.state === "pending") continue;

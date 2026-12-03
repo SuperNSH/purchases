@@ -1,6 +1,3 @@
-//! A target with no store backend, the web included: nothing is available, and no purchase
-//! can be made.
-
 use std::future::ready;
 
 use crate::{
