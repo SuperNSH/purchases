@@ -96,8 +96,8 @@ The trade-off, stated plainly. On-device validation can check a signature: Store
 CI (`.github/workflows/ci.yml`) runs on every push to `master`, and this library is accepted when all of it is green:
 
 - `cargo fmt --all -- --check`
-- `cargo clippy --all-targets -- -D warnings`
-- `cargo test --all-targets`
+- `cargo clippy -p nsh-purchases --all-targets --all-features -- -D warnings`
+- `cargo test -p nsh-purchases --all-features --no-fail-fast`
 - `nsh check`, `nsh build` and `nsh test` in `examples/tsx-app`, and `nsh check` and `nsh test` in `examples/demo`
 
 Also required:
