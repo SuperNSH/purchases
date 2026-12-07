@@ -1,10 +1,29 @@
-[workspace]
-members = ["crates/nsh-purchases"]
-resolver = "3"
-
-[workspace.package]
+[package]
+name = "nsh-purchases"
+description = "In-app purchases for Native Shell apps: products, purchases, restores and entitlements over StoreKit 2 and Play Billing"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/SuperNSH/purchases"
 authors = ["hmziqrs"]
+readme = "README.md"
+keywords = ["nshm", "nsh", "in-app-purchases", "storekit", "billing"]
+include = ["/Cargo.toml", "/LICENSE", "/README.md", "/nsh.json", "/src/**", "/tsx/**"]
+
+[workspace]
+exclude = ["examples"]
+resolver = "3"
+
+[lib]
+name = "nsh_purchases"
+path = "src/lib.rs"
+
+[dependencies]
+nsh-core = "0.8.1"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "sync", "time"] }
+
+[dev-dependencies]
+nsh-engine = { version = "0.8.1", default-features = false }
+nsh-testing = { version = "0.8.1", default-features = false }
+tokio = { version = "1.54.1", default-features = false, features = ["rt", "time", "test-util"] }
