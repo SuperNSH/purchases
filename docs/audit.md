@@ -1,6 +1,6 @@
 # Audit: docs versus code
 
-> Historical record: this audit was written before the unified-root migration and the move to NSH 0.8.1. Paths, versions, test counts and run IDs below are from the dates named and are not current claims; `README.md` and `docs/decisions.md` carry the current ones.
+> Historical record: this audit records the repo as it was before the unified-root migration and the move to NSH 0.8.1. Paths, versions, test counts and run IDs below are from the dates named, not current claims; `README.md` and `docs/decisions.md` carry the current ones.
 
 Every claim in `docs/goals.md`, `docs/parity.md`, `docs/decisions.md`, `docs/brief.md`, `README.md`, `site/index.html` and `.zcode/` checked against the code and tests, by reading them. Nothing below is taken from a status line, a checkbox or a commit message. Test line numbers are from this checkout. CI evidence: `gh run list --repo SuperNSH/purchases --limit 5` shows run **43967641194** (CI) and **43967641287** (Pages), both `completed success` on 2026-11-16.
 
