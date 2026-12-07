@@ -1,12 +1,12 @@
 import { expect, test } from "nsh/test";
 import {
-  memoryBackend,
   Purchases,
   type Purchase,
   type PurchaseErrorCode,
   type PurchasesBackend,
-  rustBackend,
-} from "../src";
+} from "nsh-purchases";
+import { memoryBackend } from "nsh-purchases/memory";
+import { rustBackend } from "nsh-purchases/rust";
 
 async function delivered(): Promise<void> {
   for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();

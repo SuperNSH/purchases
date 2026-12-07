@@ -1,14 +1,14 @@
 import { mount } from "nsh";
 import { expect, test } from "nsh/test";
 import {
-  memoryBackend,
   Purchases,
   type Entitlement,
   type Entitlements,
   type Purchase,
   type PurchasesBackend,
   useEntitlements,
-} from "../src";
+} from "nsh-purchases";
+import { memoryBackend } from "nsh-purchases/memory";
 
 async function delivered(): Promise<void> {
   for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();

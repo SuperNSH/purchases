@@ -4,7 +4,7 @@ import {
   purchasesError,
   PurchasesError,
   type PurchaseErrorCode,
-} from "../src";
+} from "nsh-purchases";
 
 const CODES: PurchaseErrorCode[] = [
   "ERR_PURCHASES_NOT_AVAILABLE",

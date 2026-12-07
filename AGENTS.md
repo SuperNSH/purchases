@@ -11,6 +11,11 @@ Hard rules for humans and coding agents in this repo.
 - Every behaviour change needs a test. A test is seen to fail once before it counts.
 - An operation resolves exactly once: success, a coded failure, or a cancel. It never hangs.
 - Status claims in README and docs must match what CI runs. A claim with no passing run is unverified.
+- One purchase runs at a time. A second call while one runs fails with `ERR_PURCHASES_IN_PROGRESS`, and queries still answer.
+- A purchase resolves once. `cancel()` and a timeout free the gate; a late store answer for an earlier call is dropped.
+- Error codes are public API. Keep the `ERR_PURCHASES_*` strings stable in Rust and TSX, and keep their messages in step.
+- Entitlements come from the store and are authoritative. Never derive ownership from a local receipt or a cached flag.
+- Tests and the demo use `FakeBackend` or `memoryBackend`; no test contacts a real store.
 
 ## Releasing
 
