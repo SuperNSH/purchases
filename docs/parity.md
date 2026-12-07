@@ -9,7 +9,7 @@ Status words:
 - **Accepted**: the option is accepted and passed on, but the store does nothing with it.
 - **Platform only**: the effect exists on a device and no CI runner can show it; the test checks what the library passes on.
 
-Rust test names are in `crates/nsh-purchases/tests/` (`purchases.rs`, `apple.rs`, `android.rs`, `entitlements.rs`). TypeScript tests are in `packages/nsh-purchases/tests/` (`purchases.test.tsx`, `errors.test.tsx`, `entitlements.test.tsx`).
+Rust test names are in `tests/` (`purchases.rs`, `apple.rs`, `android.rs`, `entitlements.rs`). TypeScript tests are in `examples/tsx-app/tests/` (`purchases.test.tsx`, `errors.test.tsx`, `entitlements.test.tsx`).
 
 Three design differences shape the whole table. Ours has no purchase stream: `purchase()` resolves exactly once with the `Purchase` or a coded error, and unfinished purchases surface through `pending()`. `restore()` delivers through its return value, not a stream or a later listener event. Receipt validation is app-side: the receipt rides the `Purchase` and this library never verifies it. Web, Windows and Linux get the unsupported backend, so every store call there resolves `ERR_PURCHASES_NOT_AVAILABLE` (`an_unsupported_target_is_not_available`); neither reference ships a store on those targets either. Apple covers iOS and macOS through one StoreKit host; Android through one Billing host (`docs/decisions.md`).
 
@@ -123,7 +123,7 @@ Same seam: `BillingHost` registers at startup, the mapping tests run in CI again
 
 ## `ErrorCode` (react-native-iap) here
 
-The reference reports these on `PurchaseError`. The mapping is the bridge's documented table (`crates/nsh-purchases/src/apple.rs` and `src/android.rs`); the Rust column names the `ErrorKind`.
+The reference reports these on `PurchaseError`. The mapping is the bridge's documented table (`src/apple.rs` and `src/android.rs`); the Rust column names the `ErrorKind`.
 
 | `ErrorCode` member | Rust | TypeScript | Status | Covered by |
 |---|---|---|---|---|

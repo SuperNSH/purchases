@@ -1,0 +1,8 @@
+{
+  "name": "nsh-purchases rust",
+  "id": "dev.supernsh.purchases.rust",
+  "version": "0.1.0",
+  "build": 1,
+  "rust": ".",
+  "root": "App"
+}

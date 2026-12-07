@@ -10,8 +10,8 @@ import {
   type Purchase,
   type PurchaseErrorCode,
   type PurchaseState,
-} from "../../packages/nsh-purchases/src";
-import { memoryBackend } from "../../packages/nsh-purchases/src/memory";
+} from "nsh-purchases";
+import { memoryBackend } from "nsh-purchases/memory";
 
 const backend = memoryBackend();
 const purchases = new Purchases({ backend });

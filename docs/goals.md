@@ -49,7 +49,7 @@ Same names in Rust and TypeScript; Rust spells the fields snake_case, TypeScript
 
 ## Edge cases
 
-Each row is one case the references hit, the behaviour here, and the test that covers it. The Rust test names are canonical: they live in `crates/nsh-purchases/tests/` with exactly these names, and `docs/parity.md` cites them. TypeScript mirrors the facade and error-code behaviours in `packages/nsh-purchases/tests/`, the same phrases in human wording; the raw-code mapping rows are Rust-only, because the bridges are Rust.
+Each row is one case the references hit, the behaviour here, and the test that covers it. The Rust test names are canonical: they live in `tests/` with exactly these names, and `docs/parity.md` cites them. TypeScript mirrors the facade and error-code behaviours in `examples/tsx-app/tests/`, the same phrases in human wording; the raw-code mapping rows are Rust-only, because the bridges are Rust.
 
 | Case | Behaviour here | Covered by |
 |---|---|---|
@@ -98,7 +98,7 @@ CI (`.github/workflows/ci.yml`) runs on every push to `master`, and this library
 - `cargo fmt --all -- --check`
 - `cargo clippy --all-targets -- -D warnings`
 - `cargo test --all-targets`
-- `nsh check` and `nsh test`, in `packages/nsh-purchases`
+- `nsh check`, `nsh build` and `nsh test` in `examples/tsx-app`, and `nsh check` and `nsh test` in `examples/demo`
 
 Also required:
 

@@ -4,7 +4,7 @@ Every claim in `docs/goals.md`, `docs/parity.md`, `docs/decisions.md`, `docs/bri
 
 Statuses: **Done** (code + a test proves it), **Untested** (code, no test), **Partial**, **Missing**, **Blocked** (needs a change outside this repo), **Stale** (doc wrong, code right).
 
-Key files: Rust src `crates/nsh-purchases/src/{lib,error,model,options,backend,fake,purchases,native,entitlements,apple,android}.rs` + `platform/{mod,unsupported}.rs`; Rust tests `crates/nsh-purchases/tests/{purchases,apple,android}.rs` (26 + 5 + 4 integration tests, plus 4 unit tests in `src/native.rs`); TS `packages/nsh-purchases/src/*.ts`, tests `packages/nsh-purchases/tests/{purchases.errors}.test.tsx` (19 + 5 tests).
+Key files: Rust src `src/{lib,error,model,options,backend,fake,purchases,native,entitlements,apple,android}.rs` + `platform/{mod,unsupported}.rs`; Rust tests `tests/{purchases,apple,android}.rs` (26 + 5 + 4 integration tests, plus 4 unit tests in `src/native.rs`); TS `tsx/*.ts`, tests `examples/tsx-app/tests/{purchases.errors}.test.tsx` (19 + 5 tests).
 
 Note on TS citations: `goals.md:52` says TS mirrors use "the same phrases in human wording", and `parity.md` cites paraphrases. Each paraphrase was matched to a real test; where the wording differs from the actual test name the row says so.
 
@@ -14,7 +14,7 @@ Note on TS citations: `goals.md:52` says TS mirrors use "the same phrases in hum
 
 | # | Claim (quoted, with doc and line) | Where it should live in code | Evidence it works (test name or command) | Status |
 |---|---|---|---|---|
-| G1 | "One purchase API from Rust and from TSX, with the same names and the same behaviour" (goals.md:9) | `Purchases` in `src/purchases.rs` and `packages/.../src/purchases.ts` | Methods match name-for-name (is_available/isAvailable, initialize, products, purchase, finish, consume, restore, pending, entitlements, country_code/countryCode, cancel); both gates tested — `purchase_twice_in_parallel_is_in_progress` (tests/purchases.rs:100) and "one purchase runs at a time..." (purchases.test.tsx:42) | Done |
+| G1 | "One purchase API from Rust and from TSX, with the same names and the same behaviour" (goals.md:9) | `Purchases` in `src/purchases.rs` and `tsx/purchases.ts` | Methods match name-for-name (is_available/isAvailable, initialize, products, purchase, finish, consume, restore, pending, entitlements, country_code/countryCode, cancel); both gates tested — `purchase_twice_in_parallel_is_in_progress` (tests/purchases.rs:100) and "one purchase runs at a time..." (purchases.test.tsx:42) | Done |
 | G2 | "Every operation resolves exactly once ... a dropped call cancels its store request" (goals.md:10) | gate + `Owner::drop` in `src/purchases.rs:100-173,255-273`; TS settle/watchdog in `src/purchases.ts:67-108` | `a_purchase_resolves_exactly_once` (tests/purchases.rs:295); `a_dropped_purchase_call_cancels_the_store_request` (tests/purchases.rs:573); `cancel_resolves_the_running_purchase_as_cancelled` (tests/purchases.rs:123) | Done |
 | G3 | "What the references handle, this library handles" — products/unknown-id drop, consumables with quantity, non-consumables, subscriptions, pending/cancelled/failed with mapped codes, finishing, restore incl. empty, entitlements with expiry and consumed exclusion, storefront country, receipts returned raw (goals.md:11-19) | facade + backends | Each has a named test (rows E7-E25 below); quantity>1 pass-through asserted in "the options and the storefront pass through to the backend" (purchases.test.tsx:331, `lastOptions()` records quantity 2); country: `concurrent_non_purchase_calls_do_not_claim_the_gate` calls `country_code` (tests/purchases.rs:560) + GB pass-through (purchases.test.tsx:340) | Done |
 | G4 | "Testing without a store. Every store interaction in this repo is a mock or a sandbox fixture" (goals.md:20) | all tests | Every test uses `FakeBackend`, a mock host, or `memoryBackend`; no store credential anywhere in the tree; ci.yml (read in full) contacts no store | Done |
@@ -22,7 +22,7 @@ Note on TS citations: `goals.md:52` says TS mirrors use "the same phrases in hum
 
 ### The error enum (goals.md:24-40)
 
-`ErrorKind::code()` in `src/error.rs:79-95`; TS strings in `packages/.../src/errors.ts:2-15`. `every_error_code_round_trips` (tests/purchases.rs:589) asserts all 13 pairs plus Display and reach-through-the-store; `ALL_KINDS` at tests/purchases.rs:80-97. TS: "every code reaches the caller as its code" (purchases.test.tsx:202) and "known codes pass through with their own code" (errors.test.tsx:45).
+`ErrorKind::code()` in `src/error.rs:79-95`; TS strings in `tsx/errors.ts:2-15`. `every_error_code_round_trips` (tests/purchases.rs:589) asserts all 13 pairs plus Display and reach-through-the-store; `ALL_KINDS` at tests/purchases.rs:80-97. TS: "every code reaches the caller as its code" (purchases.test.tsx:202) and "known codes pass through with their own code" (errors.test.tsx:45).
 
 | # | Kind / Code | Rust string | TS string | Status |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ TS wording identical to Rust `message()` for all 13, asserted in "the messages m
 | # | Claim | Evidence | Status |
 |---|---|---|---|
 | A1 | Library returns the raw payload, never verifies, never claims valid; no backend | No verify API exists on any facade/backend (read in full); receipt is an opaque string (model.rs:53-54); doc trade-off matches code | Done |
-| A2 | CI runs on every push to `master`: fmt, clippy -D warnings, cargo test --all-targets, nsh check + nsh test in packages/nsh-purchases | `.github/workflows/ci.yml` runs exactly those commands (ci.yml:32-34, 50-52); run 43967641194 green 2026-11-16 | Done |
+| A2 | CI runs on every push to `master`: fmt, clippy -D warnings, cargo test --all-targets, nsh check + nsh test in examples/tsx-app | `.github/workflows/ci.yml` runs exactly those commands (ci.yml:32-34, 50-52); run 43967641194 green 2026-11-16 | Done |
 | A3 | "Every store interaction in those runs is a mock or a sandbox fixture. No job ... touches a real store" | ci.yml (read in full) has no store credentials, no store service, no device steps | Done |
 | A4 | "Every edge case above has its named test, **and each test was seen to fail before it passed**" | All 32 canonical names exist verbatim (26 in tests/purchases.rs, 3 in apple.rs — `every_storekit_raw_code_maps_to_its_documented_code`, `unknown_storekit_raw_codes_are_backend`, `a_storekit_cancel_and_a_pending_purchase_resolve_as_documented` — and 3 in android.rs). The seen-to-fail half is a process claim; no artifact in the repo records a red-first run — unverified | Partial |
 | A5 | "ErrorKind::code(), the TypeScript `code` field and the table above use the same strings, verified by `every_error_code_round_trips`" | K1-K13 above; errors.test.tsx:74 proves TS wording = error.rs wording | Done |
@@ -231,7 +231,7 @@ All 31 rows' "not in the API" claims verified by absence in src/; every referenc
 | # | Decision | Evidence | Status |
 |---|---|---|---|
 | D1 | Four reference repos cloned into `.refs/`; react-native-iap archived, canonical continuation `hyodotdev/openiap` cloned alongside (decisions.md:7-12) | `.refs/` contains exactly: `flutter-packages` (has `packages/in_app_purchase`), `react-native-iap` (archived mirror, AGENTS/CHANGELOG present), `openiap` (has `libraries/react-native-iap`), `nsh` (main @091049a, 2026-11-09, workspace version 0.4.0 — main as of the clone date), `biometrics` — all five match the doc | Done |
-| D2 | NSH pin 0.5.1; `nsh-core` 0.5.1 on crates.io; CI installs the 0.5.1 CLI (decisions.md:14-16) | crates/nsh-purchases/Cargo.toml:15 `nsh-core = "0.5.1"`; Cargo.lock resolves nsh-core 0.5.1 from the registry; ci.yml:43 `NSH_VERSION: v0.5.1`; CI green. Nit: "The brief pinned NSH 0.4.0" — `docs/brief.md` pins no version; the 0.4.0 pin lived in `.zcode/purchases-run.ts:312` (the run plan) | Done |
+| D2 | NSH pin 0.5.1; `nsh-core` 0.5.1 on crates.io; CI installs the 0.5.1 CLI (decisions.md:14-16) | Cargo.toml:15 `nsh-core = "0.5.1"`; Cargo.lock resolves nsh-core 0.5.1 from the registry; ci.yml:43 `NSH_VERSION: v0.5.1`; CI green. Nit: "The brief pinned NSH 0.4.0" — `docs/brief.md` pins no version; the 0.4.0 pin lived in `.zcode/purchases-run.ts:312` (the run plan) | Done |
 | D3 | Native StoreKit 2 + Play Billing, no hosted service; RevenueCat rejected | No hosted anything: no network calls, no SDK, receipts app-side (A1) | Done |
 | D4 | Bridges link no store SDK; host-callback seam (`apple::StoreKitHost`, `android::BillingHost`); glue in NSH hosts; not-available until a host registers | apple.rs/android.rs read in full: only `OnceLock` hosts + mapping, no externals; platform/mod.rs falls through to unsupported; E26 | Done |
 | D5 | Platforms: Apple (iOS+macOS) + Android; Windows/Linux/web unsupported backend | platform/unsupported.rs; wasm32 cfg in purchases.rs:143-169 keeps web compiling; E26 | Done |
@@ -256,7 +256,7 @@ All 31 rows' "not in the API" claims verified by absence in src/; every referenc
 | R2 | Status: "...the gates pass locally and CI runs them on push (**no CI run yet — nothing has been pushed**)" (README.md:9) | CI run 43967641194 completed green on 2026-11-16 (`gh run list`); three pushes have run (43053072945, 43217900274/452, 43967641194/287) | **Stale** |
 | R3 | Approach: host callbacks `apple::StoreKitHost`, `android::BillingHost`; raw codes mapped; glue in NSH hosts; receipt validation in the app (README.md:13) | D4, A1 | Done |
 | R4 | Layout list: crates/, packages/, docs/ (goals, decisions, parity, brief), site/ published by pages.yml, .zcode/ (README.md:17-21) | All exist; pages.yml:29-31 uploads `site/` | Done |
-| R5 | "ci.yml runs `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets`, and `nsh check` with `nsh test` in packages/nsh-purchases" (README.md:25) | ci.yml:32-34 and :50-52 — exact match | Done |
+| R5 | "ci.yml runs `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets`, and `nsh check` with `nsh test` in examples/tsx-app" (README.md:25) | ci.yml:32-34 and :50-52 — exact match | Done |
 | R6 | MIT licence, LICENSE file, repo URL (README.md:29-31) | LICENSE exists; `gh` commands against SuperNSH/purchases succeed | Done |
 
 ## site/index.html
@@ -290,9 +290,9 @@ Every match for `0.4.0|0.5.0|0.5.1|NSH_VERSION` outside `.refs/`, `Cargo.lock` a
 
 | Where | What it says | True as of 0.5.1? | Verdict |
 |---|---|---|---|
-| crates/nsh-purchases/Cargo.toml:15 | `nsh-core = "0.5.1"` | Yes; Cargo.lock resolves 0.5.1 from crates.io; CI green on it | Keep |
+| Cargo.toml:15 | `nsh-core = "0.5.1"` | Yes; Cargo.lock resolves 0.5.1 from crates.io; CI green on it | Keep |
 | docs/decisions.md:14-16 | Pin history 0.4.0 → 0.5.0 (2026-11-12) → 0.5.1 (2026-11-16), no source change; 0.5.1 on crates.io; CI installs 0.5.1 | Matches git log (`build: move to NSH 0.5.0`, `fix: build on wasm32 and move to NSH 0.5.1`), Cargo.lock, ci.yml. Nit: docs/brief.md pins no version — the 0.4.0 pin was in .zcode/purchases-run.ts:312 | Keep (fix the "brief pinned" attribution) |
-| packages/nsh-purchases/src/entitlements.ts:23-24 | "NSH 0.4.0's web runtime ships no `lifecycle` accessor: the import stays `undefined` there ... the foreground re-check comes back with an NSH release that has it" | Questionable. Even the 0.4.0-era nsh source in `.refs/nsh` routes lifecycle on web (nsh-platform-web/src/lib.rs:586-608), and the 0.5.1-generated typings export `lifecycle` (.nsh/types/nsh/index.d.ts:1230). Whether the 0.5.1 web **runtime** exports the JS accessor is not verifiable from this repo (needs a web run, which AGENTS.md forbids locally). The `typeof lifecycle === "function"` guard is harmless either way | Likely **Stale** on 0.5.1 — unverified; keep the guard, re-word or verify the comment on device |
+| tsx/entitlements.ts:23-24 | "NSH 0.4.0's web runtime ships no `lifecycle` accessor: the import stays `undefined` there ... the foreground re-check comes back with an NSH release that has it" | Questionable. Even the 0.4.0-era nsh source in `.refs/nsh` routes lifecycle on web (nsh-platform-web/src/lib.rs:586-608), and the 0.5.1-generated typings export `lifecycle` (.nsh/types/nsh/index.d.ts:1230). Whether the 0.5.1 web **runtime** exports the JS accessor is not verifiable from this repo (needs a web run, which AGENTS.md forbids locally). The `typeof lifecycle === "function"` guard is harmless either way | Likely **Stale** on 0.5.1 — unverified; keep the guard, re-word or verify the comment on device |
 | .github/workflows/ci.yml:43 | `NSH_VERSION: v0.5.1` | Yes | Keep |
 | .zcode/purchases-run-report.md:33 | "NSH v0.4.0 installer" in ci.yml | File now says v0.5.1 | Stale (historical) |
 | .zcode/purchases-run.ts:92, 312, 578 | Plan pins nsh-core 0.4.0 / NSH v0.4.0 installer; "copied from how .refs/biometrics uses nsh-core 0.4.0" | Historical run script (the plan that was executed), not a live claim; biometrics' ci.yml indeed pins v0.4.0 | Historical — no action |
@@ -352,7 +352,7 @@ Every gate re-run locally at HEAD `ff620ab` (working tree clean, `git status --s
 | clippy `aarch64-apple-ios-sim` | 0 | clean |
 | clippy `wasm32-unknown-unknown` (llvm-ar via `$(brew --prefix llvm)/bin`) | 0 | clean |
 | clippy `aarch64-linux-android` (NDK 28.2.13676358 cc/linker/ar) | 0 | clean |
-| `packages/nsh-purchases`: `nsh check` / `nsh build` / `nsh test` | 0 / 0 / 0 | build output zero-warning; 30 tests passed, 0 failed |
+| `examples/tsx-app`: `nsh check` / `nsh build` / `nsh test` | 0 / 0 / 0 | build output zero-warning; 30 tests passed, 0 failed |
 | `examples/demo`: `nsh check` / `nsh build` / `nsh test` | 0 / 0 / 0 | build output zero-warning; 6 tests passed, 0 failed |
 
 The two known non-issues appeared only in `nsh test` output (the headless runner's dev-profile `__eh_frame` linker note as "1 warning: -v shows it", and the `status bar is not granted` lines) — neither in any `nsh build` log, which is the zero-warning gate. All since commit `bc9d1b4` (tests) and `ff620ab` (this audit's fixes).
