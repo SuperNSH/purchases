@@ -102,9 +102,9 @@ await purchases.finish(purchase);
 
 ## Platform support
 
-- **iOS:** StoreKit 2 through `apple::StoreKitHost`; the NSH host supplies the StoreKit calls and the crate maps their results.
+- **Apple (iOS and macOS):** StoreKit 2 through `apple::StoreKitHost`; the NSH host supplies the StoreKit calls and the crate maps their results.
 - **Android:** Play Billing through `android::BillingHost`; the NSH host supplies the BillingClient calls and the crate maps their results.
-- **macOS, Windows, Linux, web:** no store backend. `is_available()` answers `false`; the same facade and fake store work in tests.
+- **Windows, Linux, web:** no store backend. `is_available()` answers `false`; the same facade and fake store work in tests.
 
 ## Layout
 
