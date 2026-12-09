@@ -11,9 +11,9 @@ The brief names four repos to clone into `.refs/` (read-only, git-ignored). Thre
 - `longbridge/nsh` — Native Shell main: the Rust crates and TSX typings this library wraps.
 - `SuperNSH/biometrics` — the org layout, API naming and error-code style this repo follows.
 
-## NSH 0.8.1
+## NSH 0.9.0
 
-The crate builds against `nsh-core` 0.8.1 from crates.io, and CI installs the 0.8.1 CLI (`NSH_VERSION: v0.8.1`), so no unreleased `main` feature is required. The pin has moved since 0.4.0 without a source change.
+The crate builds against `nsh-core` 0.9.0 from crates.io, and CI installs the 0.9.0 CLI (`NSH_VERSION: v0.9.0`), so no unreleased `main` feature is required. The pin has moved since 0.4.0 without a source change.
 
 ## Native StoreKit 2 and Play Billing, no hosted service
 
