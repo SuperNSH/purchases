@@ -1286,7 +1286,7 @@ dependencies = [
 
 [[package]]
 name = "nsh-purchases"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "nsh-core",
  "nsh-engine",
