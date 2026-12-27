@@ -305,6 +305,7 @@ fn a_one_time_product_can_be_consumed_and_a_subscription_cannot() {
         let error = purchases.consume(&gems).await.unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidArgument);
     });
+    lock(&fixture.consumed).clear();
 }
 
 #[test]
