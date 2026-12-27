@@ -31,7 +31,11 @@ Add the Play Billing Library to the app. The crate does not ship it, because it 
 ```bash
 cargo install nsh-native-deps
 nsh-native-deps android add com.android.billingclient:billing:9.2.1
+nsh-native-deps android add org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22
+nsh-native-deps android add org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22
 ```
+
+The two Kotlin lines are needed: the library's dependencies ask for old copies of those files, which repeat classes of the newer standard library, and `nsh package` stops.
 
 - Without the library, or on a device without Google Play, the store is not available.
 - Create the products in Play Console and publish the app to a test track.

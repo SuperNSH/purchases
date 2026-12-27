@@ -125,9 +125,11 @@ The Play Billing Library is under Google's Android SDK licence, so this crate do
 ```sh
 cargo install nsh-native-deps
 nsh-native-deps android add com.android.billingclient:billing:9.2.1
+nsh-native-deps android add org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22
+nsh-native-deps android add org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22
 ```
 
-Without it `isAvailable()` answers `false`.
+The two Kotlin lines are needed: the library's dependencies ask for old copies of those files, which repeat classes of the newer standard library, and `nsh package` stops. Without the Billing Library `isAvailable()` answers `false`.
 
 Google refunds a purchase that is not acknowledged within three days. `finish` acknowledges and `consume` consumes. Call `pending()` at every start and finish what it returns, so a purchase cut off by a crash is not refunded.
 

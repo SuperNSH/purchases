@@ -220,6 +220,8 @@ jobs:
           cargo install nsh-native-deps --version 0.2.0 --locked
           cd examples/store-smoke
           nsh-native-deps android add com.android.billingclient:billing:9.2.1
+          nsh-native-deps android add org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22
+          nsh-native-deps android add org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22
           nsh package App.tsx --target android --abi x86_64 --out "$RUNNER_TEMP/smoke"
       - name: Let the emulator use KVM
         run: |
