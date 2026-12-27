@@ -147,19 +147,25 @@ public final class PurchasesBridge implements PurchasesUpdatedListener {
         if (connecting.size() > 1) {
             return;
         }
-        client.startConnection(new BillingClientStateListener() {
-            @Override
-            public void onBillingSetupFinished(BillingResult result) {
-                MAIN.post(() -> finishConnecting(result));
-            }
+        try {
+            client.startConnection(new BillingClientStateListener() {
+                @Override
+                public void onBillingSetupFinished(BillingResult result) {
+                    MAIN.post(() -> finishConnecting(result));
+                }
 
-            @Override
-            public void onBillingServiceDisconnected() {
-                MAIN.post(() -> finishConnecting(BillingResult.newBuilder()
-                        .setResponseCode(BillingClient.BillingResponseCode.SERVICE_DISCONNECTED)
-                        .build()));
-            }
-        });
+                @Override
+                public void onBillingServiceDisconnected() {
+                    MAIN.post(() -> finishConnecting(result(BillingClient.BillingResponseCode.SERVICE_DISCONNECTED)));
+                }
+            });
+        } catch (RuntimeException error) {
+            finishConnecting(result(BillingClient.BillingResponseCode.ERROR));
+        }
+    }
+
+    private static BillingResult result(int code) {
+        return BillingResult.newBuilder().setResponseCode(code).build();
     }
 
     private void finishConnecting(BillingResult result) {
