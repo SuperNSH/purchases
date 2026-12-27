@@ -19,17 +19,27 @@ The crate builds against `nsh-core` 0.11.1 from crates.io, and CI installs the 0
 
 The brief's recommended path. RevenueCat is rejected: it is a hosted service and this repo's premise is purchases without a backend.
 
-## The store talks through host callbacks
+## The store bridges are built in
 
-The Apple and Android bridges do not link a store SDK. Each declares the callbacks a native shell host registers (`apple::StoreKitHost`, `android::BillingHost`), maps the store's raw codes to the stable `ERR_PURCHASES_*` codes, and never panics or hangs. The real StoreKit 2 and BillingClient glue lives in the NSH hosts, outside this repo.
+Up to 0.5.0 the Apple and Android backends only declared callbacks for a host to register, and no host existed, so no app could sell anything. The crate now makes the calls itself: Swift for StoreKit 2 (its API is Swift only), Java for Play Billing, and the `windows` crate for the Microsoft Store.
 
-Why: everything here is tested against mocks and sandbox fixtures, and a bridge that only compiles on its own OS is code no run in this repo can verify. With the seam, every line compiles on every runner and every mapping has a test.
+The callback types stay (`apple::StoreKitHost`, `android::BillingHost`). A registered host replaces the built-in bridge, and the mapping tests use mock hosts, so every mapping is tested on every runner.
 
-Consequence: a target reports `ERR_PURCHASES_NOT_AVAILABLE` until its host registers callbacks at startup.
+## The app adds the Play Billing Library
 
-## Platforms in scope for the first release
+It is under the Android Software Development Kit License, not MIT or Apache, so the crate does not ship or vendor it. The bridge jar is compiled against it and loaded only when the app has it.
 
-Apple (iOS and macOS) and Android, the two platforms both references implement. Windows, Linux and the web get the unsupported backend: neither reference offers store purchases there, so the honest answer is `ERR_PURCHASES_NOT_AVAILABLE`, not an empty stub.
+## One-time products have their own kind
+
+Play does not record whether a one-time product is consumable. Calling it non-consumable would make `consume` refuse coins, and calling it consumable would be a guess. `ProductKind::OneTime` lets the app choose `consume` or `finish`.
+
+## Every store call has a bound
+
+60 seconds for queries, 5 minutes for restore (it can ask for a password), 30 minutes for a purchase sheet. A store that never answers must not leave a call open.
+
+## Platforms
+
+Apple (iOS and macOS), Android and Windows. Linux and the web get the unsupported backend: neither has a system store an NSH app can use.
 
 ## Cancels are errors, pending is not
 

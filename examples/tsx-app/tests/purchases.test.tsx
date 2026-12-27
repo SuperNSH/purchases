@@ -356,3 +356,18 @@ test("queries answer while a purchase runs, without claiming the gate", async ()
   backend.finishPurchase("purchased");
   expect((await call).productId).toBe("coins_100");
 });
+
+test("a one-time product is consumed like a consumable", async () => {
+  const backend = memoryBackend({
+    products: [{ id: "gems", title: "Gems", description: "", price: "0.99", kind: "oneTime" }],
+  });
+  const purchases = new Purchases({ backend });
+  await purchases.initialize();
+  const call = purchases.purchase("gems", {});
+  backend.finishPurchase("purchased");
+  const gems = await call;
+  await purchases.consume(gems);
+  expect(backend.consumes()).toBe(1);
+  expect(await purchases.entitlements()).toEqual([]);
+  await expect(purchases.consume(gems)).rejects.toMatchObject({ code: "ERR_PURCHASES_NOT_OWNED" });
+});

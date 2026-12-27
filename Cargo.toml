@@ -8,7 +8,22 @@ repository = "https://github.com/SuperNSH/purchases"
 authors = ["hmziqrs"]
 readme = "README.md"
 keywords = ["nshm", "nsh", "in-app-purchases", "storekit", "billing"]
-include = ["/Cargo.toml", "/LICENSE", "/README.md", "/nsh.json", "/src/**", "/tsx/**"]
+include = [
+    "/Cargo.toml",
+    "/LICENSE",
+    "/README.md",
+    "/nsh.json",
+    "/build.rs",
+    "/android/nsh-purchases.jar",
+    "/android/src/**",
+    "/swift/**",
+    "/src/**",
+    "/tsx/**",
+]
+
+[package.metadata.nsh.android]
+libraries = ["android/nsh-purchases.jar"]
+permissions = ["com.android.vending.BILLING"]
 
 [workspace]
 exclude = ["examples"]
@@ -20,8 +35,25 @@ path = "src/lib.rs"
 
 [dependencies]
 nsh-core = "0.11.1"
+serde_json = "1"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", default-features = false, features = ["macros", "sync", "time"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+ndk-context = "0.1.1"
+nsh-platform-android = { version = "0.11.1", default-features = false }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62.2", features = [
+    "ApplicationModel",
+    "Services_Store",
+    "System_UserProfile",
+    "Win32_System_Threading",
+    "Win32_System_WinRT",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-collections = "0.3.2"
 
 [dev-dependencies]
 nsh-engine = { version = "0.11.1", default-features = false }

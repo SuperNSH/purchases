@@ -1,12 +1,12 @@
 # Goals: nsh-purchases
 
-Products, purchases, restores and entitlements for Native Shell apps, in Rust and in TSX, without a backend. Native StoreKit 2 and Play Billing sit behind one facade; the Apple and Android bridges declare host callbacks (`apple::StoreKitHost`, `android::BillingHost`), map the store's raw codes to the stable codes below, and never panic or hang. The store glue itself lives in the NSH hosts, outside this repo; a target whose host has not registered answers `ERR_PURCHASES_NOT_AVAILABLE`.
+Products, purchases, restores and entitlements for Native Shell apps, in Rust and in TSX, without a backend. StoreKit 2, Play Billing and the Microsoft Store sit behind one facade. Each bridge maps the store's raw codes to the stable codes below, and never panics or hangs.
 
-Platforms in scope: Apple (iOS and macOS) and Android. Windows, Linux and the web have no store either reference implements, so they answer `ERR_PURCHASES_NOT_AVAILABLE` instead of carrying an empty stub.
+Platforms in scope: Apple (iOS and macOS), Android and Windows. Linux and the web have no store, so they answer `ERR_PURCHASES_NOT_AVAILABLE` instead of carrying an empty stub.
 
 ## Goals
 
-- One purchase API from Rust and from TSX, with the same names and the same behaviour on both stores.
+- One purchase API from Rust and from TSX, with the same names and the same behaviour on every store. Where a store cannot do something, the docs say so.
 - Every operation resolves exactly once: `Ok`, a coded error, or a cancel. Nothing panics, nothing blocks forever, and a dropped call cancels its store request.
 - What the references handle, this library handles:
   - querying products by id, with unknown ids dropped from the answer;
@@ -21,14 +21,14 @@ Platforms in scope: Apple (iOS and macOS) and Android. Windows, Linux and the we
 
 ## The error enum
 
-`ErrorKind::code()` returns exactly these strings; the TypeScript `code` field and this table use the same words. `Backend` carries the host's raw status where one was given.
+`ErrorKind::code()` returns exactly these strings; the TypeScript `code` field and this table use the same words. `Backend` carries the store's raw status where one was given.
 
 | Kind | Code | When |
 |---|---|---|
-| `NotAvailable` | `ERR_PURCHASES_NOT_AVAILABLE` | no store on this target, or no host registered |
+| `NotAvailable` | `ERR_PURCHASES_NOT_AVAILABLE` | no store on this target, or the app is not set up for it |
 | `NotInitialized` | `ERR_PURCHASES_NOT_INITIALIZED` | a store call before `initialize()` |
 | `InProgress` | `ERR_PURCHASES_IN_PROGRESS` | another purchase is already running |
-| `Timeout` | `ERR_PURCHASES_TIMEOUT` | the opt-in timeout passed unanswered |
+| `Timeout` | `ERR_PURCHASES_TIMEOUT` | the opt-in timeout, or the library's bound on a store call, passed unanswered |
 | `Cancelled` | `ERR_PURCHASES_CANCELLED` | user, system or app cancelled |
 | `ProductNotFound` | `ERR_PURCHASES_PRODUCT_NOT_FOUND` | unknown product id, or the store has no such item |
 | `AlreadyOwned` | `ERR_PURCHASES_ALREADY_OWNED` | the non-consumable or active subscription is already owned |
@@ -37,7 +37,7 @@ Platforms in scope: Apple (iOS and macOS) and Android. Windows, Linux and the we
 | `NotAllowed` | `ERR_PURCHASES_NOT_ALLOWED` | purchase not allowed (parental controls, revoked cloud rights) |
 | `Network` | `ERR_PURCHASES_NETWORK` | the store connection failed |
 | `InvalidArgument` | `ERR_PURCHASES_INVALID_ARGUMENT` | empty ids, zero quantity, zero timeout, non-consumable consume |
-| `Backend` | `ERR_PURCHASES_BACKEND` | the platform or host failed; carries its raw status where given |
+| `Backend` | `ERR_PURCHASES_BACKEND` | the platform's store failed; carries its raw status where given |
 
 ## The shared types
 
@@ -78,7 +78,7 @@ Each row is one case the references hit, the behaviour here, and the test that c
 | Restore with nothing to restore | An empty list, not an error: a restore button must not fail review | `restore_with_no_purchases_is_empty` |
 | Consumed consumables | Gone from entitlements | `entitlements_exclude_consumed_consumables` |
 | An expired subscription | Its entitlement reports not active | `entitlements_respect_expiry` |
-| A target with no store, or a host that never registered | `ERR_PURCHASES_NOT_AVAILABLE` | `an_unsupported_target_is_not_available` |
+| A target with no store | `ERR_PURCHASES_NOT_AVAILABLE` | `an_unsupported_target_is_not_available` |
 | The caller drops a purchase call | The store request is cancelled; nothing leaks, nothing hangs | `a_dropped_purchase_call_cancels_the_store_request` |
 | Every StoreKit raw code | Maps to its documented code in the table above | `every_storekit_raw_code_maps_to_its_documented_code` |
 | A StoreKit raw code with no documented mapping | `ERR_PURCHASES_BACKEND`, raw status kept | `unknown_storekit_raw_codes_are_backend` |

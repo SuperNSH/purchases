@@ -22,6 +22,7 @@ const KIND_LABELS: Record<ProductKind, string> = {
   consumable: "Consumable",
   nonConsumable: "Non-consumable",
   subscription: "Subscription",
+  oneTime: "One-time",
 };
 
 const storeState = signal("connecting");

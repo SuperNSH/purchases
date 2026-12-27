@@ -3,6 +3,7 @@ use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
 
 use crate::backend::{Backend, BackendFuture};
+use crate::bounded::{QUERY, SHEET, answered};
 use crate::error::{ErrorKind, PurchasesError};
 use crate::model::{Entitlement, Product, ProductKind, Purchase, PurchaseState};
 use crate::options::PurchaseOptions;
@@ -23,6 +24,7 @@ pub const NETWORK_ERROR: i64 = 12;
 pub const KIND_CONSUMABLE: i64 = 0;
 pub const KIND_NON_CONSUMABLE: i64 = 1;
 pub const KIND_SUBSCRIPTION: i64 = 2;
+pub const KIND_ONE_TIME: i64 = 3;
 
 pub const PURCHASE_STATE_PURCHASED: i64 = 1;
 pub const PURCHASE_STATE_PENDING: i64 = 2;
@@ -108,8 +110,23 @@ pub fn install_host(host: BillingHost) {
 }
 
 pub fn native_backend() -> Option<Arc<dyn Backend>> {
-    HOST.get()
-        .map(|_| Arc::new(NativeBackend) as Arc<dyn Backend>)
+    #[cfg(target_os = "android")]
+    let backend = match HOST.get() {
+        Some(host) => NativeBackend {
+            host,
+            available: || true,
+        },
+        None => NativeBackend {
+            host: crate::platform::playbilling::host(),
+            available: crate::platform::playbilling::available,
+        },
+    };
+    #[cfg(not(target_os = "android"))]
+    let backend = NativeBackend {
+        host: HOST.get()?,
+        available: || true,
+    };
+    Some(Arc::new(backend))
 }
 
 fn product_from_raw(raw: BillingProduct) -> Result<Product, PurchasesError> {
@@ -120,6 +137,7 @@ fn product_from_raw(raw: BillingProduct) -> Result<Product, PurchasesError> {
         KIND_CONSUMABLE => ProductKind::Consumable,
         KIND_NON_CONSUMABLE => ProductKind::NonConsumable,
         KIND_SUBSCRIPTION => ProductKind::Subscription,
+        KIND_ONE_TIME => ProductKind::OneTime,
         kind => return Err(PurchasesError::new(ErrorKind::Backend).with_status(kind)),
     };
     Ok(Product {
@@ -150,6 +168,14 @@ fn purchase_from_raw(raw: BillingPurchase) -> Result<Purchase, PurchasesError> {
     })
 }
 
+fn restored_from_raw(raw: BillingPurchase) -> Result<Purchase, PurchasesError> {
+    let mut purchase = purchase_from_raw(raw)?;
+    if purchase.state == PurchaseState::Purchased {
+        purchase.state = PurchaseState::Restored;
+    }
+    Ok(purchase)
+}
+
 fn entitlement_from_raw(raw: BillingEntitlement) -> Result<Entitlement, PurchasesError> {
     if raw.product_id.is_empty() {
         return Err(malformed());
@@ -161,29 +187,27 @@ fn entitlement_from_raw(raw: BillingEntitlement) -> Result<Entitlement, Purchase
     })
 }
 
-struct NativeBackend;
+struct NativeBackend {
+    host: &'static BillingHost,
+    available: fn() -> bool,
+}
 
 impl Backend for NativeBackend {
     fn is_available(&self) -> BackendFuture<'_, Result<bool, PurchasesError>> {
-        Box::pin(async { Ok(HOST.get().is_some()) })
+        let available = self.available;
+        Box::pin(async move { Ok(available()) })
     }
 
     fn initialize(&self) -> BackendFuture<'_, Result<(), PurchasesError>> {
-        Box::pin(async move {
-            let host = HOST
-                .get()
-                .ok_or_else(|| PurchasesError::new(ErrorKind::NotAvailable))?;
-            (host.connect)(()).await.map_err(map_billing_code)
-        })
+        let host = self.host;
+        Box::pin(async move { answered(QUERY, (host.connect)(()), map_billing_code).await })
     }
 
     fn products(&self, ids: &[String]) -> BackendFuture<'_, Result<Vec<Product>, PurchasesError>> {
+        let host = self.host;
         let ids = ids.to_vec();
         Box::pin(async move {
-            let host = HOST
-                .get()
-                .ok_or_else(|| PurchasesError::new(ErrorKind::NotAvailable))?;
-            let raws = (host.products)(ids).await.map_err(map_billing_code)?;
+            let raws = answered(QUERY, (host.products)(ids), map_billing_code).await?;
             raws.into_iter().map(product_from_raw).collect()
         })
     }
@@ -193,82 +217,67 @@ impl Backend for NativeBackend {
         product_id: &str,
         options: &PurchaseOptions,
     ) -> BackendFuture<'_, Result<Purchase, PurchasesError>> {
+        let host = self.host;
         let request = PurchaseRequest {
             product_id: product_id.to_owned(),
             quantity: options.quantity,
             application_username: options.application_username.clone(),
         };
         Box::pin(async move {
-            let host = HOST
-                .get()
-                .ok_or_else(|| PurchasesError::new(ErrorKind::NotAvailable))?;
-            let raw = (host.purchase)(request).await.map_err(map_billing_code)?;
+            let raw = answered(SHEET, (host.purchase)(request), map_billing_code).await?;
             purchase_from_raw(raw)
         })
     }
 
     fn finish(&self, purchase: &Purchase) -> BackendFuture<'_, Result<(), PurchasesError>> {
+        let host = self.host;
         let token = purchase.id.clone();
-        Box::pin(async move {
-            let host = HOST
-                .get()
-                .ok_or_else(|| PurchasesError::new(ErrorKind::NotAvailable))?;
-            (host.acknowledge)(token).await.map_err(map_billing_code)
-        })
+        Box::pin(async move { answered(QUERY, (host.acknowledge)(token), map_billing_code).await })
     }
 
     fn consume(&self, purchase: &Purchase) -> BackendFuture<'_, Result<(), PurchasesError>> {
+        let host = self.host;
         let token = purchase.id.clone();
         Box::pin(async move {
-            let host = HOST
-                .get()
-                .ok_or_else(|| PurchasesError::new(ErrorKind::NotAvailable))?;
-            let unfinished = (host.unfinished)(()).await.map_err(map_billing_code)?;
+            let unfinished = answered(QUERY, (host.unfinished)(()), map_billing_code).await?;
             if let Some(raw) = unfinished.iter().find(|p| p.purchase_token == token)
                 && raw.kind != KIND_CONSUMABLE
+                && raw.kind != KIND_ONE_TIME
             {
                 return Err(PurchasesError::new(ErrorKind::InvalidArgument));
             }
-            (host.consume)(token).await.map_err(map_billing_code)
+            answered(QUERY, (host.consume)(token), map_billing_code).await
         })
     }
 
     fn restore(&self) -> BackendFuture<'_, Result<Vec<Purchase>, PurchasesError>> {
+        let host = self.host;
         Box::pin(async move {
-            let host = HOST
-                .get()
-                .ok_or_else(|| PurchasesError::new(ErrorKind::NotAvailable))?;
-            let raws = (host.restore)(()).await.map_err(map_billing_code)?;
-            raws.into_iter().map(purchase_from_raw).collect()
+            let raws = answered(QUERY, (host.restore)(()), map_billing_code).await?;
+            raws.into_iter().map(restored_from_raw).collect()
         })
     }
 
     fn pending(&self) -> BackendFuture<'_, Result<Vec<Purchase>, PurchasesError>> {
+        let host = self.host;
         Box::pin(async move {
-            let host = HOST
-                .get()
-                .ok_or_else(|| PurchasesError::new(ErrorKind::NotAvailable))?;
-            let raws = (host.unfinished)(()).await.map_err(map_billing_code)?;
+            let raws = answered(QUERY, (host.unfinished)(()), map_billing_code).await?;
             raws.into_iter().map(purchase_from_raw).collect()
         })
     }
 
     fn entitlements(&self) -> BackendFuture<'_, Result<Vec<Entitlement>, PurchasesError>> {
+        let host = self.host;
         Box::pin(async move {
-            let host = HOST
-                .get()
-                .ok_or_else(|| PurchasesError::new(ErrorKind::NotAvailable))?;
-            let raws = (host.entitlements)(()).await.map_err(map_billing_code)?;
+            let raws = answered(QUERY, (host.entitlements)(()), map_billing_code).await?;
             raws.into_iter().map(entitlement_from_raw).collect()
         })
     }
 
     fn country_code(&self) -> BackendFuture<'_, Result<String, PurchasesError>> {
+        let host = self.host;
         Box::pin(async move {
-            let host = HOST
-                .get()
-                .ok_or_else(|| PurchasesError::new(ErrorKind::NotAvailable))?;
-            let code = (host.country_code)(()).await.map_err(map_billing_code)?;
+            let code = answered(QUERY, (host.country_code)(()), map_billing_code).await?;
             if code.is_empty() {
                 return Err(malformed());
             }
@@ -277,8 +286,6 @@ impl Backend for NativeBackend {
     }
 
     fn cancel(&self) {
-        if let Some(host) = HOST.get() {
-            (host.cancel)();
-        }
+        (self.host.cancel)();
     }
 }

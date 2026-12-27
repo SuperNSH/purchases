@@ -83,6 +83,10 @@ impl FakeBackend {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    pub fn set_products(&self, products: Vec<Product>) {
+        self.lock().products = products;
+    }
+
     pub fn set_available(&self, answer: Result<bool, PurchasesError>) {
         self.lock().available = answer;
     }
@@ -256,7 +260,7 @@ impl Backend for FakeBackend {
                 .map(|product| product.kind);
             let known = state.delivered.iter().any(|p| p.id == purchase.id);
             match kind {
-                Some(ProductKind::Consumable)
+                Some(ProductKind::Consumable | ProductKind::OneTime)
                     if known && !state.consumed.contains(&purchase.id) =>
                 {
                     state.consumed.push(purchase.id.clone());
@@ -264,7 +268,9 @@ impl Backend for FakeBackend {
                     state.consumes += 1;
                     Ok(())
                 }
-                Some(ProductKind::Consumable) => Err(PurchasesError::new(ErrorKind::NotOwned)),
+                Some(ProductKind::Consumable | ProductKind::OneTime) => {
+                    Err(PurchasesError::new(ErrorKind::NotOwned))
+                }
                 Some(_) => Err(PurchasesError::new(ErrorKind::InvalidArgument)),
                 None => Err(PurchasesError::new(ErrorKind::NotOwned)),
             }
