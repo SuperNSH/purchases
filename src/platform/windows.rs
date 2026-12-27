@@ -272,6 +272,17 @@ struct License {
     expires_at_ms: Option<u64>,
 }
 
+impl License {
+    fn store_id(&self) -> &str {
+        let store_id = self.sku_store_id.split('/').next();
+        store_id.unwrap_or(&self.sku_store_id)
+    }
+
+    fn is(&self, id: &str) -> bool {
+        self.product_id == id || self.store_id() == id
+    }
+}
+
 fn read_license(license: StoreLicense) -> windows::core::Result<License> {
     let sku_store_id = license.SkuStoreId()?.to_string();
     let token = license.InAppOfferToken()?.to_string();
@@ -323,10 +334,10 @@ fn bought(product_id: String, store_id: &str, kind: ProductKind) -> Purchase {
             Some((id, String::new()))
         }
         _ => {
-            let license = licenses(&context)
-                .ok()?
+            let owned = licenses(&context).ok()?;
+            let license = owned
                 .into_iter()
-                .find(|license| license.sku_store_id.split('/').next() == Some(store_id))?;
+                .find(|license| license.store_id() == store_id)?;
             Some((license.sku_store_id, license.receipt))
         }
     });
@@ -401,7 +412,7 @@ async fn buy(product_id: String, quantity: u32) -> Result<Purchase, PurchasesErr
 fn still_owned(context: &StoreContext, product_id: &str) -> Result<(), PurchasesError> {
     let durable = licenses(context)?
         .iter()
-        .any(|license| license.product_id == product_id);
+        .any(|license| license.is(product_id));
     if durable
         || unfulfilled(context)?
             .iter()
@@ -579,8 +590,10 @@ mod tests {
 
     #[test]
     fn a_quantity_the_store_cannot_take_is_refused() {
-        let mut options = PurchaseOptions::default();
-        options.quantity = 2;
+        let options = PurchaseOptions {
+            quantity: 2,
+            ..PurchaseOptions::default()
+        };
         let error = run(NativeBackend.purchase("coins_100", &options)).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidArgument);
     }

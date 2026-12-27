@@ -41,6 +41,7 @@ public final class PurchasesBridge implements PurchasesUpdatedListener {
     private final List<Consumer<BillingResult>> connecting = new ArrayList<>();
     private long buying;
     private String buyingProduct;
+    private int buyingKind;
 
     private static native void onReply(long id, String reply);
 
@@ -261,6 +262,8 @@ public final class PurchasesBridge implements PurchasesUpdatedListener {
                 refuse(id, BillingClient.BillingResponseCode.ITEM_UNAVAILABLE, "no such product");
                 return;
             }
+            buyingKind = BillingClient.ProductType.SUBS.equals(product.getProductType())
+                    ? KIND_SUBSCRIPTION : KIND_ONE_TIME;
             BillingFlowParams.ProductDetailsParams.Builder item =
                     BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(product);
             String offerToken = null;
@@ -307,7 +310,7 @@ public final class PurchasesBridge implements PurchasesUpdatedListener {
             for (Purchase purchase : purchases) {
                 if (purchase.getProducts().contains(buyingProduct)) {
                     buying = 0;
-                    answer(id, describe(purchase, buyingProduct, KIND_ONE_TIME));
+                    answer(id, describe(purchase, buyingProduct, buyingKind));
                     return;
                 }
             }

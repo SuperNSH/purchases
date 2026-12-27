@@ -533,7 +533,7 @@ fn entitlements_respect_expiry() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn linux_has_no_store_and_says_so() {
+fn an_unsupported_target_is_not_available() {
     let purchases = Purchases::new();
     run(async {
         assert!(!purchases.is_available().await.unwrap());

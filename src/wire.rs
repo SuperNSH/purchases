@@ -1,9 +1,9 @@
 use serde_json::Value;
 
-use crate::{
-    android::{BillingEntitlement, BillingProduct, BillingPurchase},
-    apple::{StoreKitEntitlement, StoreKitProduct, StoreKitPurchase},
-};
+#[cfg(any(test, target_os = "android"))]
+use crate::android::{BillingEntitlement, BillingProduct, BillingPurchase};
+#[cfg(any(test, nsh_storekit))]
+use crate::apple::{StoreKitEntitlement, StoreKitProduct, StoreKitPurchase};
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Refused {
@@ -63,6 +63,7 @@ pub(crate) fn string(value: &Value) -> Result<String, Malformed> {
     value.as_str().map(str::to_owned).ok_or(Malformed)
 }
 
+#[cfg(any(test, nsh_storekit))]
 pub(crate) fn storekit_product(value: &Value) -> Result<StoreKitProduct, Malformed> {
     Ok(StoreKitProduct {
         id: text(value, "id")?,
@@ -74,6 +75,7 @@ pub(crate) fn storekit_product(value: &Value) -> Result<StoreKitProduct, Malform
     })
 }
 
+#[cfg(any(test, nsh_storekit))]
 pub(crate) fn storekit_purchase(value: &Value) -> Result<StoreKitPurchase, Malformed> {
     Ok(StoreKitPurchase {
         transaction_id: text(value, "id")?,
@@ -84,6 +86,7 @@ pub(crate) fn storekit_purchase(value: &Value) -> Result<StoreKitPurchase, Malfo
     })
 }
 
+#[cfg(any(test, nsh_storekit))]
 pub(crate) fn storekit_entitlement(value: &Value) -> Result<StoreKitEntitlement, Malformed> {
     Ok(StoreKitEntitlement {
         product_id: text(value, "productId")?,
@@ -92,6 +95,7 @@ pub(crate) fn storekit_entitlement(value: &Value) -> Result<StoreKitEntitlement,
     })
 }
 
+#[cfg(any(test, target_os = "android"))]
 pub(crate) fn billing_product(value: &Value) -> Result<BillingProduct, Malformed> {
     Ok(BillingProduct {
         id: text(value, "id")?,
@@ -103,6 +107,7 @@ pub(crate) fn billing_product(value: &Value) -> Result<BillingProduct, Malformed
     })
 }
 
+#[cfg(any(test, target_os = "android"))]
 pub(crate) fn billing_purchase(value: &Value) -> Result<BillingPurchase, Malformed> {
     Ok(BillingPurchase {
         purchase_token: text(value, "id")?,
@@ -114,6 +119,7 @@ pub(crate) fn billing_purchase(value: &Value) -> Result<BillingPurchase, Malform
     })
 }
 
+#[cfg(any(test, target_os = "android"))]
 pub(crate) fn billing_entitlement(value: &Value) -> Result<BillingEntitlement, Malformed> {
     Ok(BillingEntitlement {
         product_id: text(value, "productId")?,
