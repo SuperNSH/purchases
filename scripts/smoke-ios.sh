@@ -7,15 +7,20 @@ udid=$(xcrun simctl list devices available --json |
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" "$app"
-xcrun simctl launch "$udid" "$id"
-data=$(xcrun simctl get_app_container "$udid" "$id" data)
-log=""
+log="$1/console.log"
+xcrun simctl launch --console-pty "$udid" "$id" > "$log" 2>&1 &
+console=$!
 for _ in $(seq 90); do
-  log=$(find "$data" -name app.log | head -1)
-  if [ -n "$log" ] && grep -q "SMOKE done" "$log"; then break; fi
+  if grep -q "SMOKE done" "$log" || ! kill -0 "$console" 2>/dev/null; then break; fi
   sleep 2
 done
-grep SMOKE "$log"
+xcrun simctl terminate "$udid" "$id" || true
+kill "$console" 2>/dev/null || true
+cat "$log"
+if ! grep -q "SMOKE done" "$log"; then
+  xcrun simctl spawn "$udid" log show --last 5m --predicate "subsystem == \"$id\"" | tail -50 || true
+  find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -exec head -80 {} \; || true
+fi
 grep -q "SMOKE done" "$log"
 grep -q "SMOKE isAvailable ok true" "$log"
 grep -q "SMOKE initialize ok" "$log"
