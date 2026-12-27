@@ -1,0 +1,11 @@
+{
+  "name": "nsh-purchases store smoke",
+  "id": "dev.supernsh.purchases.smoke",
+  "version": "0.1.0",
+  "build": 1,
+  "entry": "App.tsx",
+  "capabilities": {},
+  "dependencies": {
+    "nsh-purchases": { "path": "../.." }
+  }
+}
