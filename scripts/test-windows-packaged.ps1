@@ -37,7 +37,7 @@ $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
     <Resource Language="en-us" />
   </Resources>
   <Applications>
-    <Application Id="App" Executable="windows_packaged.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="App" Executable="windows_packaged.exe" EntryPoint="Windows.FullTrustApplication" desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements DisplayName="nsh-purchases test" Description="nsh-purchases test"
         BackgroundColor="transparent" Square150x150Logo="logo.png" Square44x44Logo="logo.png" />
       <Extensions>
