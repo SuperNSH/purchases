@@ -57,7 +57,7 @@ A pending purchase is not an error. It resolves successfully with the state `pen
 
 Use `consume` for a consumable, so it can be bought again. Use `finish` for everything else. `consume` on a non-consumable or subscription fails with `ERR_PURCHASES_INVALID_ARGUMENT`.
 
-On Android this check covers only unfinished purchases. If you already finished a non-consumable or subscription, `consume` passes it to your host, so check the product kind before you call it.
+On Android a one-time product has the kind `oneTime`, because Play does not say whether it is consumable. You choose: `consume` or `finish`. Google refunds a purchase that gets neither within three days.
 
 ## Unfinished and past purchases
 
@@ -145,16 +145,18 @@ pub fn has_pro(entitlements: &Entitlements) -> bool {
 
 ## Cancel and timeout
 
-`cancel()` ends the running purchase with `ERR_PURCHASES_CANCELLED` and returns `true`. It returns `false` when nothing was running. A timeout ends the call with `ERR_PURCHASES_TIMEOUT`. Both free the way for the next purchase. A store answer that arrives late is dropped, so check `pending()`.
+`cancel()` ends the running purchase with `ERR_PURCHASES_CANCELLED` and returns `true`. It returns `false` when nothing was running. A timeout ends the call with `ERR_PURCHASES_TIMEOUT`. Both free the way for the next purchase. The store's sheet may stay open. A store answer that arrives late is dropped, so check `pending()`.
+
+Every store call is bounded even without your timeout: 60 seconds for queries, 5 minutes for `restore`, 30 minutes for a purchase.
 
 ## Error codes
 
 | Code | Meaning |
 | --- | --- |
-| `ERR_PURCHASES_NOT_AVAILABLE` | No store on this target, or no host registered |
+| `ERR_PURCHASES_NOT_AVAILABLE` | No store on this target, or the app is not set up for it |
 | `ERR_PURCHASES_NOT_INITIALIZED` | `initialize()` has not succeeded |
 | `ERR_PURCHASES_IN_PROGRESS` | A purchase is already running |
-| `ERR_PURCHASES_TIMEOUT` | Your timeout passed |
+| `ERR_PURCHASES_TIMEOUT` | Your timeout passed, or the store did not answer |
 | `ERR_PURCHASES_CANCELLED` | The user or the app cancelled |
 | `ERR_PURCHASES_PRODUCT_NOT_FOUND` | The store has no such product |
 | `ERR_PURCHASES_ALREADY_OWNED` | The product is already owned |
@@ -165,4 +167,4 @@ pub fn has_pro(entitlements: &Entitlements) -> bool {
 | `ERR_PURCHASES_INVALID_ARGUMENT` | Empty ids, zero quantity, zero timeout, or consuming a non-consumable |
 | `ERR_PURCHASES_BACKEND` | Any other store failure |
 
-In Rust, `PurchasesError::status()` also carries the raw code for StoreKit errors and for Billing codes the crate does not know.
+In Rust, `PurchasesError::status()` also carries the raw code for StoreKit and Microsoft Store errors and for Billing codes the crate does not know.

@@ -3,7 +3,7 @@
   "slug": "purchases",
   "name": "nsh-purchases",
   "shortName": "Purchases",
-  "tagline": "In-app purchase products, restores and entitlements for Native Shell Rust and TSX apps. You supply the store connection.",
+  "tagline": "In-app purchases, restores and entitlements for Native Shell Rust and TSX apps, over StoreKit 2, Play Billing and the Microsoft Store.",
   "surface": "Rust + TSX",
   "install": {
     "tsx": "nsh add nsh-purchases",
@@ -12,12 +12,13 @@
   "targets": [
     "iOS",
     "macOS",
-    "Android"
+    "Android",
+    "Windows"
   ],
   "features": [
     {
-      "title": "Bring your own store calls",
-      "body": "The crate bridges StoreKit and Play Billing through a host you register. None is included, so until then initialize fails."
+      "title": "Three stores built in",
+      "body": "StoreKit 2, Play Billing and the Microsoft Store. Not yet tried against a real store account."
     },
     {
       "title": "One purchase at a time",
@@ -76,8 +77,8 @@
         {
           "slug": "guides/store-host",
           "file": "guides/store-host.md",
-          "title": "Connect a Store",
-          "lang": "rust"
+          "title": "Set Up the Stores",
+          "lang": "both"
         }
       ]
     },
