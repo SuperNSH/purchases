@@ -1,0 +1,109 @@
+{
+  "$schema": "https://supernsh.dev/schemas/site-docs.v1.json",
+  "slug": "purchases",
+  "name": "nsh-purchases",
+  "shortName": "Purchases",
+  "tagline": "In-app purchase products, restores and entitlements for Native Shell Rust and TSX apps. You supply the store connection.",
+  "surface": "Rust + TSX",
+  "install": {
+    "tsx": "nsh add nsh-purchases",
+    "rust": "cargo add nsh-purchases"
+  },
+  "targets": [
+    "iOS",
+    "macOS",
+    "Android"
+  ],
+  "features": [
+    {
+      "title": "Bring your own store calls",
+      "body": "The crate bridges StoreKit and Play Billing through a host you register. None is included, so until then initialize fails."
+    },
+    {
+      "title": "One purchase at a time",
+      "body": "A second purchase while one runs fails with ERR_PURCHASES_IN_PROGRESS. Queries still answer."
+    },
+    {
+      "title": "Coded results",
+      "body": "A purchase settles once, with a purchase or a stable ERR_PURCHASES code."
+    },
+    {
+      "title": "Store-backed entitlements",
+      "body": "entitlements asks the backend each time. useEntitlements reads again when the app becomes active."
+    },
+    {
+      "title": "Fake store included",
+      "body": "TSX has memoryBackend at nsh-purchases/memory, and the crate exports FakeBackend."
+    }
+  ],
+  "examples": [
+    {
+      "label": "TSX",
+      "file": "snippets/hero.tsx",
+      "displayFile": "src/store/buy.ts",
+      "lang": "typescript"
+    },
+    {
+      "label": "Rust",
+      "file": "snippets/hero.rs",
+      "displayFile": "src/store/buy.rs",
+      "lang": "rust"
+    }
+  ],
+  "groups": [
+    {
+      "label": "Getting Started",
+      "tab": "get-started",
+      "items": [
+        {
+          "slug": "overview",
+          "file": "overview.md",
+          "title": "Overview & Installation",
+          "lang": "both"
+        }
+      ]
+    },
+    {
+      "label": "Guides",
+      "tab": "guides",
+      "items": [
+        {
+          "slug": "guides/buying",
+          "file": "guides/buying.md",
+          "title": "Buy, Finish & Restore",
+          "lang": "both"
+        },
+        {
+          "slug": "guides/store-host",
+          "file": "guides/store-host.md",
+          "title": "Connect a Store",
+          "lang": "rust"
+        }
+      ]
+    },
+    {
+      "label": "Examples",
+      "tab": "examples",
+      "items": [
+        {
+          "slug": "examples/basic",
+          "file": "examples/basic.md",
+          "title": "Basic Store Screen",
+          "lang": "both"
+        }
+      ]
+    },
+    {
+      "label": "API Reference",
+      "tab": "api",
+      "items": [
+        {
+          "slug": "api/rust-and-tsx",
+          "file": "api/rust-and-tsx.md",
+          "title": "Rust & TSX API",
+          "lang": "both"
+        }
+      ]
+    }
+  ]
+}
