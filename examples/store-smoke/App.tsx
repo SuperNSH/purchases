@@ -17,6 +17,7 @@ void (async () => {
   await step("isAvailable", () => purchases.isAvailable());
   await step("initialize", () => purchases.initialize());
   await step("products", () => purchases.products(["pro_unlock"]));
+  await step("purchase", () => purchases.purchase("pro_unlock"));
   await step("pending", () => purchases.pending());
   await step("entitlements", () => purchases.entitlements());
   console.log("SMOKE done");

@@ -24,6 +24,7 @@ fi
 grep -q "SMOKE done" "$log"
 grep -q "SMOKE isAvailable ok true" "$log"
 grep -q "SMOKE initialize ok" "$log"
+grep -q "SMOKE purchase ERR_PURCHASES_PRODUCT_NOT_FOUND" "$log"
 grep -q "SMOKE pending ok \[\]" "$log"
 grep -q "SMOKE entitlements ok \[\]" "$log"
 if grep -q "TIMEOUT\|unexpected" "$log"; then exit 1; fi

@@ -18,4 +18,5 @@ grep -q "SMOKE isAvailable ok true" logcat.txt
 for step in initialize products pending entitlements; do
   grep -E -q "SMOKE $step (ok|ERR_PURCHASES_)" logcat.txt
 done
+grep -E -q "SMOKE purchase ERR_PURCHASES_(NETWORK|PRODUCT_NOT_FOUND)" logcat.txt
 if grep -E -q "SMOKE (pending|entitlements) ok \[.+\]|SMOKE [a-zA-Z]+ unexpected|ERR_PURCHASES_TIMEOUT|FATAL EXCEPTION" logcat.txt; then exit 1; fi
