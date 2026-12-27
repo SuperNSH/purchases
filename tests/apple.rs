@@ -17,17 +17,32 @@ fn run<F: Future>(future: F) -> F::Output {
         .block_on(future)
 }
 
+fn run_without_waiting<F: Future>(future: F) -> F::Output {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .start_paused(true)
+        .build()
+        .unwrap()
+        .block_on(future)
+}
+
 static TURNS: Mutex<()> = Mutex::new(());
 
-const STOREKIT_MAP: [(i64, &str); 8] = [
-    (0, "ERR_PURCHASES_BACKEND"),
-    (1, "ERR_PURCHASES_INVALID_ARGUMENT"),
-    (2, "ERR_PURCHASES_CANCELLED"),
-    (3, "ERR_PURCHASES_PAYMENT_INVALID"),
-    (4, "ERR_PURCHASES_NOT_ALLOWED"),
-    (5, "ERR_PURCHASES_NETWORK"),
-    (6, "ERR_PURCHASES_NOT_ALLOWED"),
-    (7, "ERR_PURCHASES_NOT_ALLOWED"),
+const STOREKIT_MAP: [(i64, &str); 11] = [
+    (apple::UNKNOWN, "ERR_PURCHASES_BACKEND"),
+    (apple::CLIENT_INVALID, "ERR_PURCHASES_NOT_ALLOWED"),
+    (apple::PAYMENT_CANCELLED, "ERR_PURCHASES_CANCELLED"),
+    (apple::PAYMENT_INVALID, "ERR_PURCHASES_PAYMENT_INVALID"),
+    (apple::PAYMENT_NOT_ALLOWED, "ERR_PURCHASES_NOT_ALLOWED"),
+    (
+        apple::PRODUCT_NOT_AVAILABLE,
+        "ERR_PURCHASES_PRODUCT_NOT_FOUND",
+    ),
+    (apple::CLOUD_PERMISSION_DENIED, "ERR_PURCHASES_NOT_ALLOWED"),
+    (apple::CLOUD_NETWORK_FAILED, "ERR_PURCHASES_NETWORK"),
+    (apple::CLOUD_REVOKED, "ERR_PURCHASES_NOT_ALLOWED"),
+    (apple::TRANSACTION_NOT_FOUND, "ERR_PURCHASES_NOT_OWNED"),
+    (apple::INVALID_REQUEST, "ERR_PURCHASES_INVALID_ARGUMENT"),
 ];
 
 #[derive(Default)]
@@ -131,9 +146,9 @@ fn fixture() -> &'static Fixture {
                     Box::pin(async { Ok(()) })
                 })
             },
-            restore: Arc::new(|| Box::pin(async { Ok(Vec::<StoreKitPurchase>::new()) })),
+            restore: Arc::new(|| Box::pin(std::future::pending())),
             unfinished: Arc::new(|| Box::pin(async { Ok(Vec::<StoreKitPurchase>::new()) })),
-            entitlements: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
+            entitlements: Arc::new(|| Box::pin(std::future::pending())),
             storefront: {
                 let answers = Arc::clone(&fixture.storefront_answers);
                 Arc::new(move || {
@@ -179,7 +194,7 @@ fn unknown_storekit_raw_codes_are_backend() {
     let purchases = Purchases::with_backend(apple::native_backend().expect("the host registered"));
     run(async {
         purchases.initialize().await.unwrap();
-        for raw in [99_i64, -1] {
+        for raw in [99_i64, -99] {
             fixture.push_products_error(raw);
             let error = purchases
                 .products(&["pro_unlock".to_owned()])
@@ -304,5 +319,19 @@ fn malformed_storekit_payloads_are_backend() {
         let error = purchases.country_code().await.unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Backend);
         assert_eq!(error.status(), None);
+    });
+}
+
+#[test]
+fn a_storekit_host_that_never_answers_times_out() {
+    let _turns = lock(&TURNS);
+    fixture();
+    let purchases = Purchases::with_backend(apple::native_backend().expect("the host registered"));
+    run_without_waiting(async {
+        purchases.initialize().await.unwrap();
+        let error = purchases.entitlements().await.unwrap_err();
+        assert_eq!(error.code(), "ERR_PURCHASES_TIMEOUT");
+        let error = purchases.restore().await.unwrap_err();
+        assert_eq!(error.code(), "ERR_PURCHASES_TIMEOUT");
     });
 }

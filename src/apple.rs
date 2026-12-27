@@ -7,6 +7,7 @@ use std::{
 use crate::{
     Backend, BackendFuture, Entitlement, ErrorKind, Product, ProductKind, Purchase,
     PurchaseOptions, PurchaseState, PurchasesError,
+    bounded::{QUERY, SHEET, SIGN_IN, answered},
 };
 
 type HostFuture<T> = Pin<Box<dyn Future<Output = Result<T, StoreKitCode>> + Send>>;
@@ -68,9 +69,14 @@ pub fn install_host(host: StoreKitHost) {
 }
 
 pub fn native_backend() -> Option<Arc<dyn Backend>> {
-    Some(Arc::new(NativeBackend {
-        host: HOST.get()?.clone(),
-    }))
+    #[cfg(nsh_storekit)]
+    let host = HOST
+        .get()
+        .cloned()
+        .unwrap_or_else(crate::platform::storekit::host);
+    #[cfg(not(nsh_storekit))]
+    let host = HOST.get()?.clone();
+    Some(Arc::new(NativeBackend { host }))
 }
 
 const KIND_CONSUMABLE: i64 = 0;
@@ -81,27 +87,33 @@ const STATE_PENDING: i64 = 0;
 const STATE_PURCHASED: i64 = 1;
 const STATE_RESTORED: i64 = 2;
 
+pub const UNKNOWN: i64 = 0;
+pub const CLIENT_INVALID: i64 = 1;
+pub const PAYMENT_CANCELLED: i64 = 2;
+pub const PAYMENT_INVALID: i64 = 3;
+pub const PAYMENT_NOT_ALLOWED: i64 = 4;
+pub const PRODUCT_NOT_AVAILABLE: i64 = 5;
+pub const CLOUD_PERMISSION_DENIED: i64 = 6;
+pub const CLOUD_NETWORK_FAILED: i64 = 7;
+pub const CLOUD_REVOKED: i64 = 8;
+pub const TRANSACTION_NOT_FOUND: i64 = -1;
+pub const INVALID_REQUEST: i64 = -2;
+
 fn map_code(code: StoreKitCode) -> PurchasesError {
     let kind = match code.raw {
-        CODE_CLIENT_INVALID => ErrorKind::InvalidArgument,
-        CODE_PAYMENT_CANCELLED => ErrorKind::Cancelled,
-        CODE_PAYMENT_INVALID => ErrorKind::PaymentInvalid,
-        CODE_PAYMENT_NOT_ALLOWED => ErrorKind::NotAllowed,
-        CODE_CLOUD_NETWORK_FAILED => ErrorKind::Network,
-        CODE_CLOUD_PERMISSION_DENIED => ErrorKind::NotAllowed,
-        CODE_CLOUD_REVOKED => ErrorKind::NotAllowed,
+        CLIENT_INVALID | PAYMENT_NOT_ALLOWED | CLOUD_PERMISSION_DENIED | CLOUD_REVOKED => {
+            ErrorKind::NotAllowed
+        }
+        PAYMENT_CANCELLED => ErrorKind::Cancelled,
+        PAYMENT_INVALID => ErrorKind::PaymentInvalid,
+        PRODUCT_NOT_AVAILABLE => ErrorKind::ProductNotFound,
+        CLOUD_NETWORK_FAILED => ErrorKind::Network,
+        TRANSACTION_NOT_FOUND => ErrorKind::NotOwned,
+        INVALID_REQUEST => ErrorKind::InvalidArgument,
         _ => ErrorKind::Backend,
     };
     PurchasesError::new(kind).with_status(code.raw)
 }
-
-const CODE_CLIENT_INVALID: i64 = 1;
-const CODE_PAYMENT_CANCELLED: i64 = 2;
-const CODE_PAYMENT_INVALID: i64 = 3;
-const CODE_PAYMENT_NOT_ALLOWED: i64 = 4;
-const CODE_CLOUD_NETWORK_FAILED: i64 = 5;
-const CODE_CLOUD_PERMISSION_DENIED: i64 = 6;
-const CODE_CLOUD_REVOKED: i64 = 7;
 
 fn map_kind(kind: i64) -> Result<ProductKind, PurchasesError> {
     match kind {
@@ -180,7 +192,7 @@ impl Backend for NativeBackend {
         let host = self.host.clone();
         let ids = ids.to_vec();
         Box::pin(async move {
-            let raws = (host.products)(ids).await.map_err(map_code)?;
+            let raws = answered(QUERY, (host.products)(ids), map_code).await?;
             raws.into_iter()
                 .map(map_product)
                 .collect::<Result<Vec<Product>, PurchasesError>>()
@@ -199,7 +211,7 @@ impl Backend for NativeBackend {
             application_username: options.application_username.clone(),
         };
         Box::pin(async move {
-            let raw = (host.purchase)(request).await.map_err(map_code)?;
+            let raw = answered(SHEET, (host.purchase)(request), map_code).await?;
             map_purchase(raw)
         })
     }
@@ -207,7 +219,7 @@ impl Backend for NativeBackend {
     fn finish(&self, purchase: &Purchase) -> BackendFuture<'_, Result<(), PurchasesError>> {
         let host = self.host.clone();
         let transaction_id = purchase.id.clone();
-        Box::pin(async move { (host.finish)(transaction_id).await.map_err(map_code) })
+        Box::pin(async move { answered(QUERY, (host.finish)(transaction_id), map_code).await })
     }
 
     fn consume(&self, purchase: &Purchase) -> BackendFuture<'_, Result<(), PurchasesError>> {
@@ -215,9 +227,8 @@ impl Backend for NativeBackend {
         let product_id = purchase.product_id.clone();
         let transaction_id = purchase.id.clone();
         Box::pin(async move {
-            let raws = (host.products)(vec![product_id.clone()])
-                .await
-                .map_err(map_code)?;
+            let asked = (host.products)(vec![product_id.clone()]);
+            let raws = answered(QUERY, asked, map_code).await?;
             let kind = match raws.into_iter().find(|raw| raw.id == product_id) {
                 Some(raw) => raw.kind,
                 None => return Err(PurchasesError::new(ErrorKind::ProductNotFound)),
@@ -229,14 +240,14 @@ impl Backend for NativeBackend {
                 }
                 other => return Err(PurchasesError::new(ErrorKind::Backend).with_status(other)),
             }
-            (host.finish)(transaction_id).await.map_err(map_code)
+            answered(QUERY, (host.finish)(transaction_id), map_code).await
         })
     }
 
     fn restore(&self) -> BackendFuture<'_, Result<Vec<Purchase>, PurchasesError>> {
         let host = self.host.clone();
         Box::pin(async move {
-            let raws = (host.restore)().await.map_err(map_code)?;
+            let raws = answered(SIGN_IN, (host.restore)(), map_code).await?;
             raws.into_iter()
                 .map(map_purchase)
                 .collect::<Result<Vec<Purchase>, PurchasesError>>()
@@ -246,7 +257,7 @@ impl Backend for NativeBackend {
     fn pending(&self) -> BackendFuture<'_, Result<Vec<Purchase>, PurchasesError>> {
         let host = self.host.clone();
         Box::pin(async move {
-            let raws = (host.unfinished)().await.map_err(map_code)?;
+            let raws = answered(QUERY, (host.unfinished)(), map_code).await?;
             raws.into_iter()
                 .map(map_purchase)
                 .collect::<Result<Vec<Purchase>, PurchasesError>>()
@@ -256,7 +267,7 @@ impl Backend for NativeBackend {
     fn entitlements(&self) -> BackendFuture<'_, Result<Vec<Entitlement>, PurchasesError>> {
         let host = self.host.clone();
         Box::pin(async move {
-            let raws = (host.entitlements)().await.map_err(map_code)?;
+            let raws = answered(QUERY, (host.entitlements)(), map_code).await?;
             raws.into_iter()
                 .map(map_entitlement)
                 .collect::<Result<Vec<Entitlement>, PurchasesError>>()
@@ -266,7 +277,7 @@ impl Backend for NativeBackend {
     fn country_code(&self) -> BackendFuture<'_, Result<String, PurchasesError>> {
         let host = self.host.clone();
         Box::pin(async move {
-            let code = (host.storefront)().await.map_err(map_code)?;
+            let code = answered(QUERY, (host.storefront)(), map_code).await?;
             if code.is_empty() {
                 return Err(PurchasesError::new(ErrorKind::Backend));
             }

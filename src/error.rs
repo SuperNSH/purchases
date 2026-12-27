@@ -77,7 +77,7 @@ impl ErrorKind {
                 "Call initialize() and wait for it to succeed before using the store."
             }
             ErrorKind::InProgress => "Another purchase is already running. Wait for it to finish.",
-            ErrorKind::Timeout => "The purchase timed out waiting for its answer. Try again.",
+            ErrorKind::Timeout => "The store did not answer in time. Try again.",
             ErrorKind::Cancelled => "The purchase was cancelled.",
             ErrorKind::ProductNotFound => "The store has no product with that id.",
             ErrorKind::AlreadyOwned => "The product is already owned.",

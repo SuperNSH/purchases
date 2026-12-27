@@ -156,7 +156,7 @@ export function memoryBackend(config: MemoryPurchasesConfig = {}): MemoryPurchas
       if (!available) throw purchasesError("ERR_PURCHASES_NOT_AVAILABLE");
       const kind = listed(purchase.productId)?.kind;
       const known = delivered.some((record) => record.id === purchase.id);
-      if (kind === "consumable") {
+      if (kind === "consumable" || kind === "oneTime") {
         if (!known || consumed.has(purchase.id)) throw purchasesError("ERR_PURCHASES_NOT_OWNED");
         consumed.add(purchase.id);
         consumeCalls += 1;

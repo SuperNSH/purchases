@@ -1,4 +1,4 @@
-export type ProductKind = "consumable" | "nonConsumable" | "subscription";
+export type ProductKind = "consumable" | "nonConsumable" | "subscription" | "oneTime";
 
 export interface Product {
   id: string;

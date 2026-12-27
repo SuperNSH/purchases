@@ -1,8 +1,8 @@
 use std::{future::Future, sync::Arc, time::Duration};
 
 use nsh_purchases::{
-    Entitlement, ErrorKind, FakeBackend, Purchase, PurchaseOptions, PurchaseState, Purchases,
-    PurchasesError,
+    Entitlement, ErrorKind, FakeBackend, Product, ProductKind, Purchase, PurchaseOptions,
+    PurchaseState, Purchases, PurchasesError,
 };
 
 fn run<F: Future>(future: F) -> F::Output {
@@ -531,8 +531,9 @@ fn entitlements_respect_expiry() {
     });
 }
 
+#[cfg(target_os = "linux")]
 #[test]
-fn an_unsupported_target_is_not_available() {
+fn linux_has_no_store_and_says_so() {
     let purchases = Purchases::new();
     run(async {
         assert!(!purchases.is_available().await.unwrap());
@@ -611,5 +612,29 @@ fn every_error_code_round_trips() {
                 .unwrap_err();
             assert_eq!(error.code(), code, "{kind:?} reaches the caller");
         }
+    });
+}
+
+#[test]
+fn a_one_time_product_is_consumed_like_a_consumable() {
+    let fake = FakeBackend::new();
+    fake.set_products(vec![Product {
+        id: "gems".to_owned(),
+        title: "Gems".to_owned(),
+        description: String::new(),
+        price: "0.99".to_owned(),
+        currency_code: None,
+        kind: ProductKind::OneTime,
+    }]);
+    let purchases = store(&fake);
+    run(async {
+        let call = start_purchase(&purchases, &fake, "gems", PurchaseOptions::default()).await;
+        let prepared = fake.prepared_purchase().unwrap();
+        assert!(fake.finish_purchase(Ok(prepared)));
+        let gems = call.await.unwrap().unwrap();
+        purchases.consume(&gems).await.unwrap();
+        assert!(purchases.entitlements().await.unwrap().is_empty());
+        let error = purchases.consume(&gems).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::NotOwned);
     });
 }

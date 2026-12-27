@@ -151,6 +151,7 @@ fn kind_name(kind: ProductKind) -> String {
         ProductKind::Consumable => "consumable",
         ProductKind::NonConsumable => "nonConsumable",
         ProductKind::Subscription => "subscription",
+        ProductKind::OneTime => "oneTime",
     }
     .to_owned()
 }
@@ -230,6 +231,7 @@ mod tests {
         assert_eq!(kind_name(ProductKind::Consumable), "consumable");
         assert_eq!(kind_name(ProductKind::NonConsumable), "nonConsumable");
         assert_eq!(kind_name(ProductKind::Subscription), "subscription");
+        assert_eq!(kind_name(ProductKind::OneTime), "oneTime");
     }
 
     #[test]

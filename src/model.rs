@@ -4,6 +4,7 @@ pub enum ProductKind {
     Consumable,
     NonConsumable,
     Subscription,
+    OneTime,
 }
 
 #[non_exhaustive]

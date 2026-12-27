@@ -2,14 +2,21 @@ pub mod android;
 pub mod apple;
 
 mod backend;
+mod bounded;
+#[cfg(any(test, nsh_storekit, target_os = "android"))]
+mod calls;
 mod entitlements;
 mod error;
 mod fake;
 mod model;
+#[cfg(any(test, target_os = "windows"))]
+mod msstore;
 mod native;
 mod options;
 mod platform;
 mod purchases;
+#[cfg(any(test, nsh_storekit, target_os = "android"))]
+mod wire;
 
 use nsh_core::prelude::*;
 

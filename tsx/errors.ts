@@ -19,7 +19,7 @@ const MESSAGES: Record<PurchaseErrorCode, string> = {
   ERR_PURCHASES_NOT_INITIALIZED:
     "Call initialize() and wait for it to succeed before using the store.",
   ERR_PURCHASES_IN_PROGRESS: "Another purchase is already running. Wait for it to finish.",
-  ERR_PURCHASES_TIMEOUT: "The purchase timed out waiting for its answer. Try again.",
+  ERR_PURCHASES_TIMEOUT: "The store did not answer in time. Try again.",
   ERR_PURCHASES_CANCELLED: "The purchase was cancelled.",
   ERR_PURCHASES_PRODUCT_NOT_FOUND: "The store has no product with that id.",
   ERR_PURCHASES_ALREADY_OWNED: "The product is already owned.",

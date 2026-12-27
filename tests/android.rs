@@ -5,11 +5,20 @@ use std::{
 };
 
 use nsh_purchases::android::{self, BillingCode, BillingHost, BillingPurchase};
-use nsh_purchases::{ErrorKind, PurchaseOptions, Purchases};
+use nsh_purchases::{ErrorKind, PurchaseOptions, PurchaseState, Purchases};
 
 fn run<F: Future>(future: F) -> F::Output {
     tokio::runtime::Builder::new_current_thread()
         .enable_time()
+        .build()
+        .unwrap()
+        .block_on(future)
+}
+
+fn run_without_waiting<F: Future>(future: F) -> F::Output {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .start_paused(true)
         .build()
         .unwrap()
         .block_on(future)
@@ -125,7 +134,9 @@ fn fixture() -> &'static Fixture {
                     Box::pin(async { Ok(()) })
                 })
             },
-            restore: Arc::new(|_unit: ()| Box::pin(async { Ok(Vec::<BillingPurchase>::new()) })),
+            restore: Arc::new(|_unit: ()| {
+                Box::pin(async { Ok(vec![purchased_raw("pro_unlock", android::KIND_ONE_TIME)]) })
+            }),
             unfinished: {
                 let waiting = Arc::clone(&fixture.unfinished);
                 Arc::new(move |_unit: ()| {
@@ -133,7 +144,7 @@ fn fixture() -> &'static Fixture {
                     Box::pin(async move { Ok(waiting) })
                 })
             },
-            entitlements: Arc::new(|_unit: ()| Box::pin(async { Ok(Vec::new()) })),
+            entitlements: Arc::new(|_unit: ()| Box::pin(std::future::pending())),
             country_code: Arc::new(|_unit: ()| Box::pin(async { Ok("US".to_owned()) })),
             cancel: || {},
         });
@@ -270,5 +281,54 @@ fn unknown_purchase_states_are_backend() {
                 "the raw state is kept for the app to read"
             );
         }
+    });
+}
+
+#[test]
+fn a_one_time_product_can_be_consumed_and_a_subscription_cannot() {
+    let _turns = lock(&TURNS);
+    let fixture = fixture();
+    let purchases =
+        Purchases::with_backend(android::native_backend().expect("the host registered"));
+    run(async {
+        purchases.initialize().await.unwrap();
+        fixture.push_purchase_answer(Ok(purchased_raw("gems", android::KIND_ONE_TIME)));
+        let gems = purchases
+            .purchase("gems", PurchaseOptions::default())
+            .await
+            .unwrap();
+        fixture.set_unfinished(vec![purchased_raw("gems", android::KIND_ONE_TIME)]);
+        purchases.consume(&gems).await.unwrap();
+        assert!(fixture.consumed().contains(&"token-gems".to_owned()));
+
+        fixture.set_unfinished(vec![purchased_raw("gems", android::KIND_SUBSCRIPTION)]);
+        let error = purchases.consume(&gems).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidArgument);
+    });
+}
+
+#[test]
+fn restored_purchases_say_they_are_restored() {
+    let _turns = lock(&TURNS);
+    fixture();
+    let purchases =
+        Purchases::with_backend(android::native_backend().expect("the host registered"));
+    run(async {
+        purchases.initialize().await.unwrap();
+        let restored = purchases.restore().await.unwrap();
+        assert_eq!(restored[0].state, PurchaseState::Restored);
+    });
+}
+
+#[test]
+fn a_billing_host_that_never_answers_times_out() {
+    let _turns = lock(&TURNS);
+    fixture();
+    let purchases =
+        Purchases::with_backend(android::native_backend().expect("the host registered"));
+    run_without_waiting(async {
+        purchases.initialize().await.unwrap();
+        let error = purchases.entitlements().await.unwrap_err();
+        assert_eq!(error.code(), "ERR_PURCHASES_TIMEOUT");
     });
 }

@@ -1,0 +1,3 @@
+[env]
+# why: below macOS 12 the linker looks for Swift concurrency beside the app, where nothing puts it.
+MACOSX_DEPLOYMENT_TARGET = "14.0"
