@@ -51,7 +51,7 @@ Add the crate to `Cargo.toml`:
 
 ```toml
 [dependencies]
-nsh-purchases = "0.5"
+nsh-purchases = "0.6"
 ```
 
 ```rust
