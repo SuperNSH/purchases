@@ -1505,7 +1505,7 @@ dependencies = [
 
 [[package]]
 name = "nsh-purchases"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ndk-context",
  "nsh-core",
