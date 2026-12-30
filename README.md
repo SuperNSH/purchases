@@ -22,7 +22,7 @@ In the app's directory:
 nsh add nsh-purchases
 ```
 
-Needs NSH 0.11.1 or later.
+Needs NSH 0.12.0 or later.
 
 The TSX imports are `nsh-purchases`, `nsh-purchases/rust` and `nsh-purchases/memory`.
 
@@ -162,7 +162,7 @@ CI runs on every push to `master` and on pull requests:
 - **Package**: `scripts/publish-crates.sh verify` and `scripts/check-nsh-add.sh`, which installs the packaged `.crate` into a fresh TSX app with `nsh add --path`, checks all three exports, and proves a misspelled import fails.
 - **Cross-check** for Android and wasm: Clippy for each target, which compiles each platform's code. Clippy for iOS and the iOS simulator runs in the macOS Rust job.
 - **TypeScript**: `nsh check`, `nsh build` with no warnings, and `nsh test` in `examples/tsx-app`, plus `nsh check` and `nsh test` in `examples/demo`.
-- **Demo**, on `master` only (or manual dispatch with `demo: true`): NSH 0.11.1 is installed with its official installer, `examples/demo` is packaged for macOS, Linux and Windows (x86_64 and arm64), the iOS simulator, Android and web, and the `latest` release is replaced with those nine builds.
+- **Demo**, on `master` only (or manual dispatch with `demo: true`): NSH 0.12.0 is installed with its official installer, `examples/demo` is packaged for macOS, Linux and Windows (x86_64 and arm64), the iOS simulator, Android and web, and the `latest` release is replaced with those nine builds.
 - **Pages**, on `master` only: the demo's web build is deployed to GitHub Pages at https://supernsh.github.io/purchases/.
 
 No job signs in to a store, lists a real product or makes a purchase. A purchase sheet has never been opened in CI. [docs/parity.md](docs/parity.md) tracks the evidence.
